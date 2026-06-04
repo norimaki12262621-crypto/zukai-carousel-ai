@@ -1,0 +1,36 @@
+{
+  "name": "zukai-carousel-ai",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "lint": "eslint .",
+    "diagnose": "node scripts/diagnose.mjs",
+    "prompt:one": "node scripts/generate-one.mjs data/input-theme.json report-one-prompt.md",
+    "prompt:one:safe": "powershell -NoProfile -ExecutionPolicy Bypass -Command \"$OutputEncoding = [Console]::OutputEncoding = [Text.UTF8Encoding]::new(); node scripts/generate-one.mjs data/input-theme.json report-one-prompt.md\"",
+    "test:prompts": "node scripts/test-prompts.mjs",
+    "test:prompts:safe": "powershell -NoProfile -ExecutionPolicy Bypass -Command \"$OutputEncoding = [Console]::OutputEncoding = [Text.UTF8Encoding]::new(); npm run test:prompts\"",
+    "stress:test": "node scripts/stress-test.mjs 100",
+    "stress:test:safe": "powershell -NoProfile -ExecutionPolicy Bypass -Command \"$OutputEncoding = [Console]::OutputEncoding = [Text.UTF8Encoding]::new(); npm run stress:test\"",
+    "stress:test:100": "node scripts/stress-test.mjs 100",
+    "stress:test:1000": "node scripts/stress-test.mjs 1000"
+  },
+  "dependencies": {
+    "next": "^16.2.6",
+    "react": "^18",
+    "react-dom": "^18"
+  },
+  "devDependencies": {
+    "@types/node": "^20",
+    "@types/react": "^18",
+    "@types/react-dom": "^18",
+    "autoprefixer": "^10.0.1",
+    "eslint": "^8",
+    "eslint-config-next": "^16.2.6",
+    "postcss": "^8",
+    "tailwindcss": "^3.4.1",
+    "typescript": "^5"
+  }
+}
