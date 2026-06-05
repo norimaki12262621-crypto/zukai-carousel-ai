@@ -11,6 +11,7 @@
     "prompt:one": "node scripts/generate-one.mjs data/input-theme.json report-one-prompt.md",
     "prompt:one:safe": "powershell -NoProfile -ExecutionPolicy Bypass -Command \"$OutputEncoding = [Console]::OutputEncoding = [Text.UTF8Encoding]::new(); node scripts/generate-one.mjs data/input-theme.json report-one-prompt.md\"",
     "test:prompts": "node scripts/test-prompts.mjs",
+    "test:slots": "node scripts/test-slots.mjs",
     "test:prompts:safe": "powershell -NoProfile -ExecutionPolicy Bypass -Command \"$OutputEncoding = [Console]::OutputEncoding = [Text.UTF8Encoding]::new(); npm run test:prompts\"",
     "stress:test": "node scripts/stress-test.mjs 100",
     "stress:test:safe": "powershell -NoProfile -ExecutionPolicy Bypass -Command \"$OutputEncoding = [Console]::OutputEncoding = [Text.UTF8Encoding]::new(); npm run stress:test\"",

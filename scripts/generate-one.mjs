@@ -31,6 +31,7 @@ function loadTs(relativePath) {
     if (request === '@/lib/templates') return loadTs('lib/templates/index.ts')
     if (request === '@/lib/specifications') return loadTs('lib/specifications/index.ts')
     if (request === '@/lib/slotSchemas') return loadTs('lib/slotSchemas.ts')
+    if (request === '@/lib/slotGenerator') return loadTs('lib/slotGenerator.ts')
     if (request.startsWith('./')) return loadTs(path.join(path.dirname(relativePath), request) + '.ts')
     return originalRequire(request)
   }

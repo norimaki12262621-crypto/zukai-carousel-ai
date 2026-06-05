@@ -1,5 +1,7 @@
 ﻿import { buildSlotPrompt } from '@/lib/slotSchemas'
 
+import { generateSlots } from '@/lib/slotGenerator'
+
 export type FigureType =
   | 'compare'
   | 'checklist'
@@ -94,8 +96,18 @@ const rules: Record<FigureType, { strong: RegExp; reason: string }> = {
 }
 
 export function detectFigureTypes(theme: string): TypeRecommendation[] {
+  const hasCompareIntent = /vs|VS|比較|違い/.test(theme)
+  const hasRoadmapIntent = /ロードマップ|始め方|手順|ステップ|始める|進め方|入門/.test(theme)
+  const hasOverviewIntent = /仕組み|全体像/.test(theme)
+  const hasRevenueIntent = /収益|収益化|売上構造|収益構造|報酬|マネタイズ/.test(theme)
   const ranked = TYPE_PRIORITY.map((type, index) => {
     let hit = rules[type].strong.test(theme) ? 10 : 0
+    if (type === 'compare' && hasCompareIntent) hit += 50
+    if (type === 'checklist' && hasCompareIntent) hit -= 30
+    if (type === 'roadmap' && hasRoadmapIntent) hit += 50
+    if (type === 'mindmap' && hasOverviewIntent && !hasRevenueIntent) hit += 50
+    if (type === 'revenue' && hasOverviewIntent && !hasRevenueIntent) hit -= 30
+    if (type === 'revenue' && hasRevenueIntent) hit += 30
     if (type === 'checklist' && /SNS投稿でやりがちな失敗/.test(theme)) hit -= 20
     if (type === 'ngok' && /やりがちな失敗|失敗例/.test(theme)) hit += 50
     if (type === 'improvement' && /改善ポイント|改善策|KPI|クリック率|成約率|伸びない|改善/.test(theme)) hit += 50
@@ -134,7 +146,8 @@ export function generatePrompt({ theme, figureType: inputType, outputFormat, cat
     : detectCategory(theme, type)
   const titles = generateTitleIdeas(theme, type)
   const meta = FIGURE_TYPE_META[type]
-  const slotPrompt = buildSlotPrompt(theme, type, outputFormat, category.label, meta.label, meta.emoji, titles)
+  const generatedSlots = generateSlots(theme, type)
+  const slotPrompt = buildSlotPrompt(theme, type, outputFormat, category.label, meta.label, meta.emoji, titles, generatedSlots.slotText)
   if (slotPrompt) return slotPrompt
 
   return `テーマ: ${theme}

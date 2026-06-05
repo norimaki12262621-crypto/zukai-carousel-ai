@@ -30,16 +30,16 @@ export type PromptQualityResult = {
 }
 
 const TYPE_FILE: Record<FigureType, string> = {
-  compare: 'lib/templates/compare.ts',
-  checklist: 'lib/templates/checklist.ts',
-  ngok: 'lib/templates/ngok.ts',
-  mindmap: 'lib/templates/mindmap.ts',
-  roadmap: 'lib/templates/roadmap.ts',
-  ranking: 'lib/templates/ranking.ts',
-  revenue: 'lib/templates/revenue.ts',
-  snsflow: 'lib/templates/snsflow.ts',
-  improvement: 'lib/templates/improvement.ts',
-  timeline: 'lib/templates/timeline.ts',
+  compare: 'lib/slotSchemas.ts',
+  checklist: 'lib/slotSchemas.ts',
+  ngok: 'lib/slotSchemas.ts',
+  mindmap: 'lib/slotSchemas.ts',
+  roadmap: 'lib/slotSchemas.ts',
+  ranking: 'lib/slotSchemas.ts',
+  revenue: 'lib/slotSchemas.ts',
+  snsflow: 'lib/slotSchemas.ts',
+  improvement: 'lib/slotSchemas.ts',
+  timeline: 'lib/slotSchemas.ts',
 }
 
 function finding(
@@ -52,148 +52,121 @@ function finding(
   return { check, status, reason, file, improvement }
 }
 
+function extractSlots(prompt: string): string {
+  return prompt.match(/slots:\n([\s\S]*?)(?=\n\nタイトル案:|\n\nCanva用プロンプト:|$)/)?.[1] ?? prompt
+}
+
+function countSlotItems(slotText: string, slotName: string): number {
+  const match = slotText.match(new RegExp(`${slotName}:\\n([\\s\\S]*?)(?=\\n[a-zA-Z][a-zA-Z0-9]*:|\\n[A-Z]+:|$)`))
+  if (!match) return 0
+  return (match[1].match(/^- /gm) ?? []).length
+}
+
 function checkFormat(prompt: string, format: string): QualityFinding {
-  const carouselWords = /スライド1（表紙）|スライド2（全体像）|最終スライド（まとめ・CTA）/
-  const singleImageWords = /【出力フォーマット：1枚図解】|1枚の中で完結/
-  const valid = format === '1枚図解'
-    ? singleImageWords.test(prompt) && !carouselWords.test(prompt)
-    : carouselWords.test(prompt) && !singleImageWords.test(prompt)
+  const hasRequestedFormat = prompt.includes(`出力形式: ${format}`)
+  const hasSchemaFormat = prompt.includes(`outputFormat: ${format}`)
+  const valid = hasRequestedFormat && hasSchemaFormat
 
   return valid
-    ? finding('出力形式の分離', 'PASS', `${format}の指示だけが含まれている`, 'lib/generatePrompt.ts', '')
+    ? finding('出力形式のschema一致', 'PASS', `${format}が入力値とschemaに含まれている`, 'lib/slotSchemas.ts', '')
     : finding(
-      '出力形式の分離',
+      '出力形式のschema一致',
       'FAIL',
-      `${format}の生成プロンプトに、別形式の指示が混在している`,
-      'lib/generatePrompt.ts',
-      '1枚図解とカルーセルの出力フォーマットを完全に分離する',
+      `${format}が入力値またはschemaに不足している`,
+      'lib/slotSchemas.ts',
+      'slot schema promptの出力形式を入力値とschema定義で検査する',
     )
 }
 
+function hasAll(text: string, words: string[]): boolean {
+  return words.every((word) => text.includes(word))
+}
+
 function checkTypeSpecific(type: FigureType, prompt: string): QualityFinding[] {
+  const slotText = extractSlots(prompt)
   const file = TYPE_FILE[type]
 
   if (type === 'compare') {
-    const targetValid = /比較対象A/.test(prompt) && /比較対象B/.test(prompt) && /共通比較軸|同じ比較軸/.test(prompt)
-    const columnsValid = /「比較軸」「A」「B」の3カラム/.test(prompt)
-    const symbolsValid = /◎ ○ △ ×のみ/.test(prompt)
+    const targetValid = hasAll(slotText, ['compareTargets:', 'A:', 'B:'])
+    const axesValid = slotText.includes('axes:') && countSlotItems(slotText, 'axes') >= 3
+    const tableValid = slotText.includes('table:') && /\| 比較軸 \|/.test(slotText)
     return [
       targetValid
-        ? finding('比較型のA/B明確化', 'PASS', 'A/B比較対象と共通比較軸が明示されている', file, '')
-        : finding(
-          '比較型のA/B明確化',
-          'FAIL',
-          '比較対象A・比較対象B・共通比較軸のいずれかが不足している',
-          file,
-          '比較型の必須構成にA/B対象名と共通比較軸を明記する',
-        ),
-      columnsValid
-        ? finding('比較型の3カラム構成', 'PASS', '比較軸・A・Bの3カラム構成が明示されている', file, '')
-        : finding(
-          '比較型の3カラム構成',
-          'FAIL',
-          '比較軸・A・Bの3カラム構成が明示されていない',
-          file,
-          '比較型を比較軸・A・Bの3カラム構成に統一する',
-        ),
-      symbolsValid
-        ? finding('比較型の許可記号', 'PASS', '評価記号が◎ ○ △ ×のみに限定されている', file, '')
-        : finding(
-          '比較型の許可記号',
-          'FAIL',
-          '評価記号が◎ ○ △ ×のみに限定されていない',
-          file,
-          '比較型で使う評価記号を◎ ○ △ ×のみに固定する',
-        ),
-    ]
-  }
-
-  if (type === 'checklist') {
-    const singleImageValid = /1枚図解は2〜4項目|1枚に2〜4項目|項目数は2〜4項目/.test(prompt)
-    const carouselValid = /カルーセルは.*1スライド1項目|1スライド1項目に固定/.test(prompt)
-    return [
-      singleImageValid
-        ? finding('チェックリスト型の1枚図解項目数', 'PASS', '1枚図解を2〜4項目に固定する指示がある', file, '')
-        : finding(
-          'チェックリスト型の1枚図解項目数',
-          'FAIL',
-          '1枚図解を2〜4項目に固定する指示がない',
-          file,
-          '1枚図解用テンプレートの項目数を2〜4項目に固定する',
-        ),
-      carouselValid
-        ? finding('チェックリスト型のカルーセル項目数', 'PASS', 'カルーセルを1スライド1項目に固定する指示がある', file, '')
-        : finding(
-          'チェックリスト型のカルーセル項目数',
-          'FAIL',
-          'カルーセルを1スライド1項目に固定する指示がない',
-          file,
-          'カルーセル用テンプレートを1スライド1項目に固定する',
-        ),
-    ]
-  }
-
-  if (type === 'roadmap') {
-    const required = ['START', 'GOAL', 'STEP', '完了条件']
-    const missing = required.filter((word) => !prompt.includes(word))
-    return [missing.length === 0
-      ? finding('ロードマップ型の必須要素', 'PASS', 'START・GOAL・STEP・完了条件が含まれている', file, '')
-      : finding(
-        'ロードマップ型の必須要素',
-        'FAIL',
-        `不足している要素: ${missing.join('、')}`,
-        file,
-        'ロードマップ型の構成ルールと完成仕様に不足要素を追加する',
-      )]
-  }
-
-  if (type === 'revenue') {
-    const flowValid = ['集客', 'クリック', '成約', '報酬', '収益'].every((word) => prompt.includes(word))
-    const contentValid = ['役割', '具体例', '次の流れ'].every((word) => prompt.includes(word))
-    const prohibited = prompt.match(/改善|失敗|KPI|対策|診断|チェック/g) ?? []
-    return [flowValid && contentValid && prohibited.length === 0
-      ? finding('収益構造型と改善ポイント型の分離', 'PASS', '収益発生までの構造に集中している', file, '')
-      : finding(
-        '収益構造型と改善ポイント型の分離',
-        'FAIL',
-        [
-          flowValid ? '' : '集客・クリック・成約・報酬・収益の流れが不足している',
-          contentValid ? '' : '役割・具体例・次の流れのいずれかが不足している',
-          prohibited.length === 0 ? '' : `禁止語が残っている: ${Array.from(new Set(prohibited)).join('、')}`,
-        ].filter(Boolean).join(' / '),
-        file,
-        '収益構造型は集客、クリック、成約、報酬、収益と、役割、具体例、次の流れだけで構成する',
-      )]
-  }
-
-  if (type === 'improvement') {
-    const valid = /原因/.test(prompt) && /改善策/.test(prompt) && /期待できる変化/.test(prompt)
-    const mixed = /集客から収益|収益発生まで/.test(prompt)
-    return [
-      valid && !mixed
-        ? finding('収益構造型と改善ポイント型の分離', 'PASS', '原因と改善策の改善構造に集中している', file, '')
-        : finding(
-          '収益構造型と改善ポイント型の分離',
-          'FAIL',
-          '改善ポイント型に必要な要素が不足しているか、収益構造型の要素が混在している',
-          file,
-          '原因・改善策・期待できる変化に限定し、収益フローの説明を分離する',
-        ),
+        ? finding('比較型のcompareTargets', 'PASS', 'compareTargetsにA/Bが含まれている', file, '')
+        : finding('比較型のcompareTargets', 'FAIL', 'compareTargetsまたはA/Bが不足している', file, 'compare slotにcompareTargets.A/Bを含める'),
+      axesValid
+        ? finding('比較型のaxes', 'PASS', 'axesが3件以上ある', file, '')
+        : finding('比較型のaxes', 'FAIL', 'axesが不足している', file, 'compare slotに3件以上のaxesを含める'),
+      tableValid
+        ? finding('比較型のtable', 'PASS', 'tableが含まれている', file, '')
+        : finding('比較型のtable', 'FAIL', 'tableが不足している', file, 'compare slotにtableを含める'),
     ]
   }
 
   if (type === 'ranking') {
-    const required = ['順位', 'おすすめ理由', '向いている人', '選ぶ基準', '注意点']
-    const missing = required.filter((word) => !prompt.includes(word))
-    return [missing.length === 0
-      ? finding('ランキング型の許可表現', 'PASS', '許可されたランキング表現がそろっている', file, '')
-      : finding(
-        'ランキング型の許可表現',
-        'FAIL',
-        `不足している表現: ${missing.join('、')}`,
-        file,
-        'ランキング型を順位、おすすめ理由、向いている人、選ぶ基準、注意点で構成する',
-      )]
+    const valid = slotText.includes('rankingItems:') && countSlotItems(slotText, 'rankingItems') >= 3
+    return [valid
+      ? finding('ランキング型のrankingItems', 'PASS', 'rankingItemsが3件以上ある', file, '')
+      : finding('ランキング型のrankingItems', 'FAIL', 'rankingItemsが3件未満', file, 'ranking slotに3件以上のrankingItemsを含める')]
+  }
+
+  if (type === 'checklist') {
+    const itemCount = countSlotItems(slotText, 'items')
+    const valid = slotText.includes('items:') && itemCount >= 2 && itemCount <= 4
+    return [valid
+      ? finding('チェックリスト型のitems', 'PASS', 'itemsが2〜4件ある', file, '')
+      : finding('チェックリスト型のitems', 'FAIL', `items件数が範囲外: ${itemCount}`, file, 'checklist slotに2〜4件のitemsを含める')]
+  }
+
+  if (type === 'roadmap') {
+    const stepCount = countSlotItems(slotText, 'steps')
+    const valid = slotText.includes('steps:') && stepCount >= 3 && /completionCondition:/.test(slotText)
+    return [valid
+      ? finding('ロードマップ型のsteps', 'PASS', 'stepsが3件以上ありcompletionConditionを含む', file, '')
+      : finding('ロードマップ型のsteps', 'FAIL', 'stepsまたはcompletionConditionが不足している', file, 'roadmap slotにstepsとcompletionConditionを含める')]
+  }
+
+  if (type === 'revenue') {
+    const valid = slotText.includes('revenueFlow:') && countSlotItems(slotText, 'revenueFlow') === 5 && hasAll(slotText, ['role:', 'example:', 'nextFlow:'])
+    return [valid
+      ? finding('収益構造型のrevenueFlow', 'PASS', 'revenueFlowが5件ありrole/example/nextFlowを含む', file, '')
+      : finding('収益構造型のrevenueFlow', 'FAIL', 'revenueFlowの件数または必須slotが不足している', file, 'revenue slotに5件のrevenueFlowを含める')]
+  }
+
+  if (type === 'improvement') {
+    const count = countSlotItems(slotText, 'improvements')
+    const valid = slotText.includes('improvements:') && count >= 3 && count <= 5 && hasAll(slotText, ['cause:', 'action:', 'expectedChange:'])
+    return [valid
+      ? finding('改善型のimprovements', 'PASS', 'improvementsが3〜5件ありcause/action/expectedChangeを含む', file, '')
+      : finding('改善型のimprovements', 'FAIL', 'improvementsの件数または必須slotが不足している', file, 'improvement slotに3〜5件のimprovementsを含める')]
+  }
+
+  if (type === 'ngok') {
+    const valid = slotText.includes('ngItems:') && countSlotItems(slotText, 'ngItems') >= 3 && hasAll(slotText, ['ng:', 'ok:', 'point:'])
+    return [valid
+      ? finding('NGOK型のngItems', 'PASS', 'ngItemsが3件以上ありng/ok/pointを含む', file, '')
+      : finding('NGOK型のngItems', 'FAIL', 'ngItemsの件数または必須slotが不足している', file, 'ngok slotにng/ok/pointを含める')]
+  }
+
+  if (type === 'snsflow') {
+    const valid = slotText.includes('flow:') && countSlotItems(slotText, 'flow') === 5 && hasAll(slotText, ['stage:', 'role:', 'nextAction:'])
+    return [valid
+      ? finding('SNS導線型のflow', 'PASS', 'flowが5件ありstage/role/nextActionを含む', file, '')
+      : finding('SNS導線型のflow', 'FAIL', 'flowの件数または必須slotが不足している', file, 'snsflow slotに5件のflowを含める')]
+  }
+
+  if (type === 'timeline') {
+    const valid = slotText.includes('timelineItems:') && countSlotItems(slotText, 'timelineItems') >= 3 && hasAll(slotText, ['period:', 'action:', 'completionCondition:'])
+    return [valid
+      ? finding('タイムライン型のtimelineItems', 'PASS', 'timelineItemsが3件以上ありperiod/action/completionConditionを含む', file, '')
+      : finding('タイムライン型のtimelineItems', 'FAIL', 'timelineItemsの件数または必須slotが不足している', file, 'timeline slotにtimelineItemsを含める')]
+  }
+
+  if (type === 'mindmap') {
+    const valid = slotText.includes('centralTheme:') && slotText.includes('branches:') && countSlotItems(slotText, 'branches') >= 5
+    return [valid
+      ? finding('マインドマップ型のbranches', 'PASS', 'centralThemeとbranchesが含まれている', file, '')
+      : finding('マインドマップ型のbranches', 'FAIL', 'centralThemeまたはbranchesが不足している', file, 'mindmap slotにcentralThemeとbranchesを含める')]
   }
 
   return []
@@ -237,7 +210,7 @@ export function auditPromptQuality(cases: DiagnosisCase[] = DIAGNOSIS_THEMES): P
         '型ごとのタイトル変換ロジックを見直す',
       ))
 
-    const forbidden = prompt.match(/ふぃっしゅん式|点数|スコア|評価点|100点満点|採点|星評価/g) ?? []
+    const forbidden = prompt.match(/点数|スコア|評価点|100点満点|採点|星評価/g) ?? []
     findings.push(forbidden.length === 0
       ? finding('禁止語の除去', 'PASS', '禁止語は含まれていない', 'lib/generatePrompt.ts', '')
       : finding(

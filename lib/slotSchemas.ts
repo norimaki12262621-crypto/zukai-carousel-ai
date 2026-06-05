@@ -190,9 +190,9 @@ table:
 }
 
 function buildSlotExtras(type: FigureType): string {
-  if (type === 'revenue') return 'cta: 保存して収益の流れを確認 / 1ブロック1行'
-  if (type === 'improvement') return 'cta: 保存して改善前に見直す'
-  return 'cta: 保存して毎回チェック'
+  if (type === 'revenue') return 'finalCheck: 比較して収益の流れを確認\ncta: 保存して収益の流れを確認 / 1ブロック1行'
+  if (type === 'improvement') return 'finalCheck: 比較して改善前に見直す\ncta: 保存して改善前に見直す'
+  return 'finalCheck: 比較して選ぶ基準を確認\ncta: 保存して毎回チェック'
 }
 
 export function buildSlotPrompt(
@@ -203,10 +203,13 @@ export function buildSlotPrompt(
   typeLabel: string,
   typeEmoji: string,
   titles: string[],
+  generatedSlotText?: string,
 ): string | null {
   const schema = SLOT_SCHEMAS[type]
   if (!schema) return null
   const title = titles[0]
+  const slotText = generatedSlotText ?? pickItems(type)
+  const extras = buildSlotExtras(type)
   return `あなたはSNS向け図解の構成編集者です。自由文ではなく、型スロット方式でCanva用プロンプトを作成してください。
 テーマ: ${theme}
 図解タイプ: ${typeEmoji} ${typeLabel}
@@ -226,8 +229,8 @@ ${schema.validationRules.map((rule) => `- ${rule}`).join('\n')}
 slots:
 title: ${title}
 purpose: ${theme}を保存して見直せる図解にする
-${pickItems(type)}
-${buildSlotExtras(type)}
+${slotText}
+${extras}
 
 タイトル案:
 1. ${titles[0]}
@@ -239,7 +242,7 @@ Canva用プロンプト:
 slotsだけを使って作成する。各slotは短いラベルで表示し、文章を追加しない。視線誘導は上から下、または左から右。CTAは最後に大きく配置する。
 
 schema validation:
-${validateSlotPrompt(type, `${title}\n${pickItems(type)}\n${buildSlotExtras(type)}\n${schema.requiredSlots.join('\n')}`).messages.map((message) => `□ ${message}`).join('\n')}
+${validateSlotPrompt(type, `${title}\n${slotText}\n${extras}\n${schema.requiredSlots.join('\n')}`).messages.map((message) => `□ ${message}`).join('\n')}
 
 出力例:
 ${schema.exampleOutputs}`
