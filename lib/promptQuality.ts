@@ -34,6 +34,7 @@ const TYPE_FILE: Record<FigureType, string> = {
   checklist: 'lib/slotSchemas.ts',
   ngok: 'lib/slotSchemas.ts',
   mindmap: 'lib/slotSchemas.ts',
+  breakdown: 'lib/slotSchemas.ts',
   roadmap: 'lib/slotSchemas.ts',
   ranking: 'lib/slotSchemas.ts',
   revenue: 'lib/slotSchemas.ts',
@@ -167,6 +168,19 @@ function checkTypeSpecific(type: FigureType, prompt: string): QualityFinding[] {
     return [valid
       ? finding('マインドマップ型のbranches', 'PASS', 'centralThemeとbranchesが含まれている', file, '')
       : finding('マインドマップ型のbranches', 'FAIL', 'centralThemeまたはbranchesが不足している', file, 'mindmap slotにcentralThemeとbranchesを含める')]
+  }
+
+  if (type === 'breakdown') {
+    const count = countSlotItems(slotText, 'breakdownItems')
+    const valid = slotText.includes('totalLabel:') &&
+      slotText.includes('totalValue:') &&
+      slotText.includes('breakdownItems:') &&
+      count >= 4 &&
+      count <= 8 &&
+      hasAll(slotText, ['name:', 'value:', 'ratio:', 'note:', 'summary:'])
+    return [valid
+      ? finding('内訳図型のbreakdownItems', 'PASS', 'breakdownItemsが4〜8件あり必須項目を含む', file, '')
+      : finding('内訳図型のbreakdownItems', 'FAIL', 'breakdownItemsまたは必須slotが不足している', file, 'breakdown slotにtotalと4〜8件のbreakdownItemsを含める')]
   }
 
   return []

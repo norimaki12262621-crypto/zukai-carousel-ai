@@ -30,6 +30,8 @@ function loadTs(relativePath) {
     if (request === '@/lib/specifications') return loadTs('lib/specifications/index.ts')
     if (request === '@/lib/slotSchemas') return loadTs('lib/slotSchemas.ts')
     if (request === '@/lib/slotGenerator') return loadTs('lib/slotGenerator.ts')
+    if (request === '@/lib/titleKnowledge') return loadTs('lib/titleKnowledge.ts')
+    if (request === '@/lib/structureAnalyzer') return loadTs('lib/structureAnalyzer.ts')
     if (request === '@/lib/batchDiagnosis') return loadTs('lib/batchDiagnosis.ts')
     if (request.startsWith('./')) {
       const target = path.join(path.dirname(relativePath), request) + '.ts'

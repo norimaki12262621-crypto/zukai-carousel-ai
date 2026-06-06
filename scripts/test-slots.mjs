@@ -22,6 +22,8 @@ function loadTs(relativePath) {
     if (request === '@/lib/generatePrompt') return loadTs('lib/generatePrompt.ts')
     if (request === '@/lib/slotSchemas') return loadTs('lib/slotSchemas.ts')
     if (request === '@/lib/slotGenerator') return loadTs('lib/slotGenerator.ts')
+    if (request === '@/lib/titleKnowledge') return loadTs('lib/titleKnowledge.ts')
+    if (request === '@/lib/structureAnalyzer') return loadTs('lib/structureAnalyzer.ts')
     if (request.startsWith('./')) return loadTs(path.join(path.dirname(relativePath), request) + '.ts')
     return originalRequire(request)
   }
@@ -30,7 +32,8 @@ function loadTs(relativePath) {
 }
 
 const { generateSlots } = loadTs('lib/slotGenerator.ts')
-const { generatePrompt, RECOMMENDED_FORMAT } = loadTs('lib/generatePrompt.ts')
+const { generatePrompt, RECOMMENDED_FORMAT, structureToFigureType } = loadTs('lib/generatePrompt.ts')
+const { scoreStructure } = loadTs('lib/structureScorer.ts')
 const { validateSlotPrompt } = loadTs('lib/slotSchemas.ts')
 
 const cases = [
@@ -64,6 +67,12 @@ const cases = [
     required: ['name: ChatGPT', 'name: Claude', 'name: Gemini'],
     forbidden: ['候補A', '候補B', '候補C'],
   },
+  {
+    theme: '推し活年間コスト大公開！ファン活動内訳',
+    type: 'breakdown',
+    required: ['totalLabel: 年間合計', 'totalValue: 約30万円', 'name: ライブ・イベント', 'ratio: 40%', 'summary: 大きい支出はライブとグッズ'],
+    forbidden: ['centralTheme:', 'branches:'],
+  },
 ]
 
 const results = cases.map((item) => {
@@ -91,5 +100,32 @@ for (const result of results) {
 }
 
 const failed = results.filter((result) => !result.passed)
+
+const autoCases = [
+  { theme: 'オルカン vs S&P500', expected: ['compare'] },
+  { theme: '父の日プレゼントランキング', expected: ['ranking'] },
+  { theme: '部屋が広く見える7つのルール', expected: ['checklist'] },
+  { theme: 'ブログ収益化ロードマップ', expected: ['roadmap'] },
+  { theme: '推し活年間コスト大公開！ファン活動内訳', expected: ['breakdown'] },
+  { theme: 'NISAの仕組みと全体像', expected: ['mindmap'] },
+  { theme: '出産後の手続き', expected: ['snsflow', 'checklist'] },
+]
+
+const autoResults = autoCases.map((item) => {
+  const scored = scoreStructure(item.theme)
+  const type = structureToFigureType(scored.best, item.theme)
+  const prompt = generatePrompt({ theme: item.theme, figureType: 'auto' })
+  const passed = item.expected.includes(type) && prompt.includes(`recommendedStructure: ${scored.best}`)
+  return { ...item, scored, type, prompt, passed }
+})
+
+for (const result of autoResults) {
+  const mark = result.passed ? 'PASS' : 'FAIL'
+  console.log(`${mark}: auto ${result.theme} -> ${result.type} (${result.scored.best})`)
+  if (!result.passed) console.log(`  expected: ${result.expected.join(' / ')}`)
+}
+
+const autoFailed = autoResults.filter((result) => !result.passed)
 console.log(`Slot tests: ${results.length - failed.length}/${results.length} PASS`)
-process.exitCode = failed.length > 0 ? 1 : 0
+console.log(`Auto structure tests: ${autoResults.length - autoFailed.length}/${autoResults.length} PASS`)
+process.exitCode = failed.length + autoFailed.length > 0 ? 1 : 0

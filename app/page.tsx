@@ -55,19 +55,22 @@ export default function Home() {
     setPrompt('')
   }
 
-  const generate = (ft: FigureType, fmt: OutputFormat, catId?: string) => {
+  const generate = (ft: FigureType | 'auto', fmt?: OutputFormat, catId?: string) => {
     const t = theme.trim()
     if (!t) { setError('テーマを入力してください'); return }
     setError('')
     setLoading(true)
     setTimeout(() => {
       const form: FormData = { theme: t, figureType: ft, outputFormat: fmt, categoryId: catId }
-      setPrompt(generatePrompt(form))
-      setResolvedType(ft)
-      setResolvedFormat(fmt)
+      const generatedPrompt = generatePrompt(form)
+      const resolved = ft === 'auto' ? detectFigureTypes(t)[0].type : ft
+      const resolvedFmt = fmt ?? RECOMMENDED_FORMAT[resolved]
+      setPrompt(generatedPrompt)
+      setResolvedType(resolved)
+      setResolvedFormat(resolvedFmt)
       const cat = catId
-        ? TEMPLATE_CATEGORIES[ft].find((c) => c.id === catId) ?? detectCategory(t, ft)
-        : detectCategory(t, ft)
+        ? TEMPLATE_CATEGORIES[resolved].find((c) => c.id === catId) ?? detectCategory(t, resolved)
+        : detectCategory(t, resolved)
       setResolvedCategory(cat)
       setLoading(false)
       setTimeout(() => document.getElementById('output-section')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 100)
@@ -78,7 +81,7 @@ export default function Home() {
     if (!aiType) { setError('テーマを入力してください'); return }
     setSelectedType(aiType)
     setSelectedFormat(aiFormat)
-    generate(aiType, aiFormat)
+    generate('auto')
   }
 
   const handleGenerateSelected = () => {
@@ -107,10 +110,10 @@ export default function Home() {
       {/* ヒーロー */}
       <section className="max-w-2xl mx-auto px-6 pt-16 pb-10 text-center">
         <div className="inline-flex items-center gap-2 bg-violet-50 text-violet-600 text-xs font-semibold px-4 py-2 rounded-full mb-7 border border-violet-100">
-          <span>🔥</span> 保存率特化モード — 常時ON
+          <span>🔥</span> 反応率特化モード — 常時ON
         </div>
         <h1 className="text-5xl sm:text-6xl font-black leading-[1.1] tracking-tight mb-4">
-          保存される<br />
+          反応される<br />
           <span className="text-gradient-violet">図解メーカー</span>
         </h1>
         <p className="text-[#6B7280] text-lg leading-relaxed">

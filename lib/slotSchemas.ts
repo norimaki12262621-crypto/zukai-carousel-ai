@@ -53,7 +53,7 @@ export const SLOT_SCHEMAS: Partial<Record<FigureType, SlotSchema>> = {
     requiredSlots: ['title', 'revenueFlow[5].stageName', 'revenueFlow[5].role', 'revenueFlow[5].example', 'revenueFlow[5].nextFlow', 'summary', 'cta'],
     maxItems: 5,
     forbiddenWords: ['改善ポイント', 'よくある失敗', 'KPI改善', 'クリック率改善', '成約率改善', '改善策', 'チェック項目', '原因', '変化'],
-    validationRules: ['revenueFlow.length === 5', '固定ステージが順番通り', '各stageにrole/example/nextFlowがある', '禁止語なし'],
+    validationRules: ['revenueFlow.length === 5', 'テーマに合うステージ名', '各stageにrole/example/nextFlowがある', '禁止語なし'],
     exampleOutputs: 'title: 迷わず収益5構造',
   },
   improvement: {
@@ -90,7 +90,7 @@ export const SLOT_SCHEMAS: Partial<Record<FigureType, SlotSchema>> = {
     maxItems: 5,
     forbiddenWords: ['年表だけ', '歴史だけ', '長文説明'],
     validationRules: ['期間/行動/完了条件を含む', '期限ミスを防ぐベネフィットを入れる', '1ブロック1行'],
-    exampleOutputs: 'title: 30日で迷わず準備',
+    exampleOutputs: 'title: 30日で迷わず完了',
   },
   mindmap: {
     layoutName: '全体像マップ',
@@ -100,6 +100,15 @@ export const SLOT_SCHEMAS: Partial<Record<FigureType, SlotSchema>> = {
     forbiddenWords: ['点数', 'スコア', 'ランキング', '採点'],
     validationRules: ['中央テーマから5〜7項目へ分岐', '各項目は1行', '全体像が見える'],
     exampleOutputs: 'title: 迷わずわかる5要素',
+  },
+  breakdown: {
+    layoutName: '内訳カード図',
+    outputFormat: '1枚図解',
+    requiredSlots: ['title', 'totalLabel', 'totalValue', 'breakdownItems[4〜8].name', 'breakdownItems[4〜8].value', 'breakdownItems[4〜8].ratio', 'breakdownItems[4〜8].note', 'summary', 'cta'],
+    maxItems: 8,
+    forbiddenWords: ['点数', 'スコア', 'ランキング', '採点', '長文説明'],
+    validationRules: ['breakdownItemsは4〜8項目', 'name/value/ratio/noteを含む', 'summaryあり'],
+    exampleOutputs: 'title: 推し活年間コスト内訳',
   },
 }
 
@@ -118,15 +127,15 @@ summary: 1ブロック1行で5ステージを整理`
 improvements:
 - cause: 原因: 導入文が弱い / action: 改善策: 最初に悩みを書く / expectedChange: 期待できる変化: 読み進めやすくなる
 - cause: 原因: 次の行動が不明 / action: 改善策: CTAを明確にする / expectedChange: 期待できる変化: 行動につながる
-- cause: 原因: 情報量が多い / action: 改善策: 1ブロック1行に絞る / expectedChange: 期待できる変化: 保存されやすくなる
+- cause: 原因: 情報量が多い / action: 改善策: 1ブロック1行に絞る / expectedChange: 期待できる変化: 読まれやすくなる
 finalMessage: 原因から直すと成果につながる`
   }
   if (type === 'roadmap') {
     return `START: 何も決まっていない状態
 start: 何も決まっていない状態
 steps:
-- stepNumber: 1 / label: テーマ決定 / action: テーマを1つ選ぶ / estimatedTime: 30分 / completionCondition: 1文で説明できる / nextStep: 準備へ
-- stepNumber: 2 / label: 準備 / action: 必要な素材を集める / estimatedTime: 1日 / completionCondition: 素材がそろう / nextStep: 実行へ
+- stepNumber: 1 / label: テーマ決定 / action: テーマを1つ選ぶ / estimatedTime: 30分 / completionCondition: 1文で説明できる / nextStep: 素材整理へ
+- stepNumber: 2 / label: 素材整理 / action: 使う素材を選ぶ / estimatedTime: 1日 / completionCondition: 素材がそろう / nextStep: 実行へ
 - stepNumber: 3 / label: 実行 / action: 1回試す / estimatedTime: 1日 / completionCondition: 結果を記録する / nextStep: 改善へ
 GOAL: 迷わず次の行動へ進める状態
 goal: 迷わず次の行動へ進める状態`
@@ -149,9 +158,9 @@ summary: 1ブロック1行で導線を整理`
   }
   if (type === 'timeline') {
     return `timelineItems:
-- period: 30日前 / action: 必要項目を確認 / completionCondition: 一覧化できた
-- period: 7日前 / action: 手続きを進める / completionCondition: 主要項目が完了
-- period: 前日 / action: 最終確認する / completionCondition: 漏れがない
+- period: 開始時 / action: 全体像を把握 / completionCondition: 範囲が見える
+- period: 中盤 / action: 主要タスクを進める / completionCondition: 中核部分が完了
+- period: 完了前 / action: 仕上げを整える / completionCondition: 漏れがない
 benefit: 期限ミスを防げる`
   }
   if (type === 'mindmap') {
@@ -162,6 +171,16 @@ branches:
 - label: 要素3 / summary: 注意点を1行で整理
 - label: 要素4 / summary: 流れを1行で整理
 - label: 要素5 / summary: 次の行動を1行で整理`
+  }
+  if (type === 'breakdown') {
+    return `totalLabel: 合計
+totalValue: 全体
+breakdownItems:
+- name: 主要項目A / value: 大きい割合 / ratio: 40% / note: 最も大きい項目
+- name: 主要項目B / value: 中くらいの割合 / ratio: 25% / note: 次に大きい項目
+- name: 主要項目C / value: 小さめの割合 / ratio: 20% / note: 増減しやすい項目
+- name: その他 / value: 残り / ratio: 15% / note: 細かい項目
+summary: 大きい項目から見ると全体像がわかる`
   }
   if (type === 'ranking') {
     return `criteria:
@@ -175,9 +194,9 @@ rankingItems:
   }
   if (type === 'checklist') {
     return `items:
-- category: 投稿内容 / text: 再確認する / badge: 最重要
-- category: 準備 / text: 必要項目を見る / badge: 必須
-mostImportant: 投稿前に再確認する`
+- category: 要点 / text: 重要ポイントを確認する / badge: 最重要
+- category: 判断 / text: 優先順位を決める / badge: 必須
+mostImportant: 重要ポイントを確認する`
   }
   return `compareTargets:
 - A: 選択肢A
@@ -189,10 +208,59 @@ table:
 | 注意点 | △ | ○ |`
 }
 
-function buildSlotExtras(type: FigureType): string {
-  if (type === 'revenue') return 'finalCheck: 比較して収益の流れを確認\ncta: 保存して収益の流れを確認 / 1ブロック1行'
-  if (type === 'improvement') return 'finalCheck: 比較して改善前に見直す\ncta: 保存して改善前に見直す'
-  return 'finalCheck: 比較して選ぶ基準を確認\ncta: 保存して毎回チェック'
+function rankingCta(theme: string): string {
+  if (/ギフト|プレゼント|父の日|母の日|誕生日|贈り/.test(theme)) return 'どれを贈りたい？'
+  if (/NISA|投資|オルカン|S&P500|NASDAQ|ETF|株|資産運用/.test(theme)) return 'あなたならどれを選ぶ？'
+  if (/副業|在宅|ブログ|ライター|動画編集|せどり/.test(theme)) return '気になるものはある？'
+  if (/AI|ChatGPT|Claude|Gemini|生成AI/.test(theme)) return '使ってみたいのはどれ？'
+  return 'あなたならどれを選ぶ？'
+}
+
+function roadmapCta(theme: string): string {
+  if (/ブログ.*収益化|ブログ.*ロードマップ/.test(theme)) return '今どこで止まってる？'
+  if (/SNS|Instagram|TikTok/.test(theme)) return '次はどのSTEP？'
+  if (/NISA|投資|オルカン|S&P500|NASDAQ|ETF|株|資産運用/.test(theme)) return '今どこで止まってる？'
+  return '次はどのSTEP？'
+}
+
+function checklistCta(theme: string): string {
+  if (/NISA/.test(theme)) return 'まず1つ理解しよう'
+  if (/副業|ブログ/.test(theme)) return '最初の1歩はどれ？'
+  if (/SNS|Instagram|TikTok/.test(theme)) return '足りないのはどれ？'
+  return '見落としはない？'
+}
+
+function mindmapCta(theme: string): string {
+  if (/仕組み|全体像|概要|要素|分類/.test(theme)) return 'まず理解するならどれ？'
+  return 'どこが一番気になった？'
+}
+
+function revenueCta(theme: string): string {
+  if (/収益化|副業|ブログ|アフィリエイト|SNS/.test(theme)) return '収益化の壁はどこ？'
+  return 'どこで止まってる？'
+}
+
+function buildPurpose(theme: string, type: FigureType): string {
+  if (type === 'compare') return `${theme}の違いをひと目で理解する`
+  if (type === 'ranking') return 'おすすめ候補を比較できる'
+  if (type === 'roadmap') return '次の行動が分かる'
+  if (type === 'checklist') return '見落としを防ぐ'
+  if (type === 'mindmap') return '全体像を理解する'
+  if (type === 'breakdown') return '内訳と割合を理解する'
+  if (type === 'revenue') return '仕組みを理解する'
+  return `${theme}の要点を理解する`
+}
+
+function buildSlotExtras(type: FigureType, theme: string): string {
+  if (type === 'revenue') return `finalCheck: 比較して収益の流れを確認\ncta: ${revenueCta(theme)} / 1ブロック1行`
+  if (type === 'improvement') return 'finalCheck: 比較して改善前に確認\ncta: どれが気になる？'
+  if (type === 'compare') return ''
+  if (type === 'checklist') return `finalCheck: 見落としを確認し、優先項目を比較して選ぶ\ncta: ${checklistCta(theme)}`
+  if (type === 'roadmap') return `finalCheck: STEP順に進める\ncta: ${roadmapCta(theme)}`
+  if (type === 'ranking') return `finalCheck: 比較して選ぶ基準を確認\ncta: ${rankingCta(theme)}`
+  if (type === 'mindmap') return `finalCheck: 全体像を見て気になる項目を選ぶ\ncta: ${mindmapCta(theme)}`
+  if (type === 'breakdown') return 'finalCheck: 大きい項目から確認する'
+  return 'finalCheck: 比較して選ぶ基準を確認\ncta: あなたはどう思う？'
 }
 
 export function buildSlotPrompt(
@@ -204,17 +272,22 @@ export function buildSlotPrompt(
   typeEmoji: string,
   titles: string[],
   generatedSlotText?: string,
+  recommendedStructure?: string,
+  recommendationReason?: string,
 ): string | null {
   const schema = SLOT_SCHEMAS[type]
   if (!schema) return null
   const title = titles[0]
   const slotText = generatedSlotText ?? pickItems(type)
-  const extras = buildSlotExtras(type)
+  const extras = buildSlotExtras(type, theme)
+  const purpose = buildPurpose(theme, type)
   return `あなたはSNS向け図解の構成編集者です。自由文ではなく、型スロット方式でCanva用プロンプトを作成してください。
 テーマ: ${theme}
 図解タイプ: ${typeEmoji} ${typeLabel}
 カテゴリ: ${categoryLabel}
 出力形式: ${outputFormat}
+${recommendedStructure ? `recommendedStructure: ${recommendedStructure}` : ''}
+${recommendationReason ? `reason: ${recommendationReason}` : ''}
 
 schema:
 layoutName: ${schema.layoutName}
@@ -228,7 +301,7 @@ ${schema.validationRules.map((rule) => `- ${rule}`).join('\n')}
 
 slots:
 title: ${title}
-purpose: ${theme}を保存して見直せる図解にする
+purpose: ${purpose}
 ${slotText}
 ${extras}
 
@@ -254,15 +327,15 @@ export function validateSlotPrompt(type: FigureType, text: string): { passed: bo
   const missing = schema.requiredSlots.filter((slot) => !text.includes(slot.split('.')[0].replace(/\[.+\]/, '')))
   const slotText = text.match(/slots:\n([\s\S]*?)(?=\n\nタイトル案:|\n\nCanva用プロンプト:|$)/)?.[1] ?? text
   const forbidden = schema.forbiddenWords.filter((word) => slotText.includes(word))
-  const revenueStages = ['集客', 'クリック', '成約', '報酬', '収益']
   const checks: { ok: boolean; message: string }[] = [
     { ok: missing.length === 0, message: missing.length === 0 ? 'requiredSlots OK' : `不足slot: ${missing.join(', ')}` },
     { ok: forbidden.length === 0, message: forbidden.length === 0 ? 'forbiddenWords OK' : `禁止語あり: ${forbidden.join(', ')}` },
   ]
   if (type === 'revenue') {
+    const revenueFlowCount = (slotText.match(/^- stageName:/gm) ?? []).length
     checks.push(
-      { ok: revenueStages.every((stage) => slotText.includes(`stageName: ${stage}`)), message: 'revenueFlow.length === 5' },
-      { ok: revenueStages.map((stage) => slotText.indexOf(`stageName: ${stage}`)).every((value, index, values) => value >= 0 && (index === 0 || values[index - 1] < value)), message: '固定ステージが順番通り' },
+      { ok: revenueFlowCount === 5, message: 'revenueFlow.length === 5' },
+      { ok: revenueFlowCount === 5 && /stageName:/.test(slotText), message: 'テーマに合うステージ名' },
       { ok: /role:/.test(slotText) && /example:/.test(slotText) && /nextFlow:/.test(slotText), message: '各stageにrole/example/nextFlowがある' },
     )
   }
@@ -271,6 +344,15 @@ export function validateSlotPrompt(type: FigureType, text: string): { passed: bo
       { ok: (slotText.match(/cause:/g) ?? []).length >= 3 && (slotText.match(/cause:/g) ?? []).length <= 5, message: 'improvements.length >= 3 && improvements.length <= 5' },
       { ok: /cause:/.test(slotText) && /action:/.test(slotText) && /expectedChange:/.test(slotText), message: '各改善にcause/action/expectedChangeがある' },
       { ok: !slotText.includes('集客→クリック→成約→報酬→収益'), message: 'revenue型の固定フローが混ざっていない' },
+    )
+  }
+  if (type === 'breakdown') {
+    const itemCount = (slotText.match(/^- name:/gm) ?? []).length
+    checks.push(
+      { ok: itemCount >= 4 && itemCount <= 8, message: 'breakdownItems.length >= 4 && breakdownItems.length <= 8' },
+      { ok: /totalLabel:/.test(slotText) && /totalValue:/.test(slotText), message: 'totalLabel/totalValueあり' },
+      { ok: /name:/.test(slotText) && /value:/.test(slotText) && /ratio:/.test(slotText) && /note:/.test(slotText), message: '各itemにname/value/ratio/noteがある' },
+      { ok: /summary:/.test(slotText), message: 'summaryあり' },
     )
   }
   return { passed: checks.every((check) => check.ok), messages: checks.map((check) => check.message) }

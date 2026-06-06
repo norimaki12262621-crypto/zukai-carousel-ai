@@ -82,7 +82,7 @@ summary: 1ブロック1行で5ステージを整理`
 improvements:
 - cause: 原因: 導入文が弱い / action: 改善策: 最初に悩みを書く / expectedChange: 期待できる変化: 読み進めやすくなる
 - cause: 原因: 次の行動が不明 / action: 改善策: CTAを明確にする / expectedChange: 期待できる変化: 行動につながる
-- cause: 原因: 情報量が多い / action: 改善策: 1ブロック1行に絞る / expectedChange: 期待できる変化: 保存されやすくなる
+- cause: 原因: 情報量が多い / action: 改善策: 1ブロック1行に絞る / expectedChange: 期待できる変化: 読まれやすくなる
 finalMessage: 原因から直すと成果につながる`
   }
   if (type === 'roadmap') {
@@ -122,9 +122,9 @@ table:
 }
 
 function buildSlotExtras(type: FigureType): string {
-  if (type === 'revenue') return 'cta: 保存して収益の流れを確認 / 1ブロック1行'
-  if (type === 'improvement') return 'cta: 保存して改善前に見直す'
-  return 'cta: 保存して毎回チェック'
+  if (type === 'revenue') return 'cta: 収益化の壁はどこ？ / 1ブロック1行'
+  if (type === 'improvement') return 'cta: どれが気になる？'
+  return 'cta: あなたはどう思う？'
 }
 
 export function buildSlotPrompt(
@@ -157,7 +157,7 @@ ${schema.validationRules.map((rule) => `- ${rule}`).join('\n')}
 
 slots:
 title: ${title}
-purpose: ${theme}を保存して見直せる図解にする
+purpose: ${theme}の要点を理解する
 ${pickItems(type)}
 ${buildSlotExtras(type)}
 

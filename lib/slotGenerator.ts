@@ -1,4 +1,7 @@
 import type { FigureType } from './generatePrompt'
+import { findCompareKnowledge } from './compareKnowledge'
+import { findRoadmapKnowledge } from './roadmapKnowledge'
+import { analyzeThemeKnowledge, type ThemeKnowledge } from './knowledge/index'
 
 export type GeneratedSlots = {
   slotText: string
@@ -31,6 +34,24 @@ type TimelineItem = {
   period: string
   action: string
   done: string
+}
+
+type RevenueStage = {
+  stageName: string
+  role: string
+  example: string
+}
+
+type BreakdownItem = {
+  name: string
+  value: string
+  ratio: string
+  note: string
+}
+
+type ChecklistItem = {
+  category: string
+  text: string
 }
 
 const domainItems: Record<Domain, string[]> = {
@@ -91,19 +112,77 @@ function extractCompareTargets(theme: string, domain: Domain): string[] {
   return [left, right].filter(Boolean).slice(0, 2)
 }
 
-function rankingItems(theme: string, domain: Domain): string[] {
+function rankingItems(theme: string, domain: Domain, knowledge?: ThemeKnowledge): string[] {
+  if (knowledge?.candidates.length) return knowledge.candidates
   if (/新NISA|NISA/.test(theme)) return ['オルカン', 'S&P500', 'NASDAQ100', '高配当ETF', '先進国株式']
   if (/ASP/.test(theme)) return ['A8.net', 'もしもアフィリエイト', 'バリューコマース', 'afb', 'アクセストレード']
   return domainItems[domain]
 }
 
-function checklistItems(theme: string, domain: Domain): string[] {
-  if (/副業/.test(theme)) return ['目標金額を決める', '作業時間を確保する', '初期費用を確認する', '税金の記録を残す']
-  if (domain === 'investment') return ['生活防衛資金を分ける', '毎月の積立額を決める', '手数料を確認する', '売らない条件を決める']
-  if (domain === 'ai') return ['目的を1つに絞る', '入力データを準備する', '出力形式を指定する', '事実確認を行う']
-  if (domain === 'procedure') return ['必要書類をそろえる', '申請期限を確認する', '入力内容を見直す', '控えを保存する']
-  if (domain === 'sns') return ['投稿目的を決める', '冒頭1行を磨く', '画像サイズを確認する', 'CTAを入れる']
-  return ['目的を決める', '必要なものをそろえる', '期限を確認する', '最後に見直す']
+function checklistItems(theme: string, domain: Domain, knowledge?: ThemeKnowledge): ChecklistItem[] {
+  if (knowledge?.checklistItems?.length) return knowledge.checklistItems
+  if (/NISA/.test(theme)) {
+    return [
+      { category: '制度', text: '非課税制度を理解' },
+      { category: '投資枠', text: '投資枠を理解' },
+      { category: '商品', text: '商品を選ぶ' },
+      { category: '運用', text: '長期運用を考える' },
+    ]
+  }
+  if (/ブログ/.test(theme)) {
+    return [
+      { category: 'ジャンル', text: 'ジャンルを決める' },
+      { category: 'ASP', text: 'ASP登録する' },
+      { category: 'キーワード', text: 'キーワードを選ぶ' },
+      { category: '記事', text: '記事を書く' },
+    ]
+  }
+  if (/副業/.test(theme)) {
+    return [
+      { category: '目標', text: '目標金額を決める' },
+      { category: '時間', text: '作業時間を確保する' },
+      { category: '継続', text: '継続できるか確認する' },
+      { category: '初月', text: '初月の行動を決める' },
+    ]
+  }
+  if (domain === 'sns') {
+    return [
+      { category: 'テーマ', text: '発信テーマを決める' },
+      { category: 'ペルソナ', text: 'ペルソナを決める' },
+      { category: '頻度', text: '投稿頻度を決める' },
+      { category: 'プロフィール', text: 'プロフィールを整える' },
+    ]
+  }
+  if (domain === 'investment') {
+    return [
+      { category: '資金', text: '生活防衛資金を分ける' },
+      { category: '積立', text: '毎月の積立額を決める' },
+      { category: '手数料', text: '手数料を確認する' },
+      { category: '継続', text: '売らない条件を決める' },
+    ]
+  }
+  if (domain === 'ai') {
+    return [
+      { category: '目的', text: '目的を1つに絞る' },
+      { category: '入力', text: '入力データを準備する' },
+      { category: '形式', text: '出力形式を指定する' },
+      { category: '確認', text: '事実確認を行う' },
+    ]
+  }
+  if (domain === 'procedure') {
+    return [
+      { category: '書類', text: '必要書類をそろえる' },
+      { category: '期限', text: '申請期限を確認する' },
+      { category: '入力', text: '入力内容を確認する' },
+      { category: '控え', text: '控えを保管する' },
+    ]
+  }
+  return [
+    { category: '目的', text: '目的を決める' },
+    { category: '準備', text: '必要なものをそろえる' },
+    { category: '期限', text: '期限を確認する' },
+    { category: '最終確認', text: '最後に確認する' },
+  ]
 }
 
 function symbolsFor(index: number): [string, string] {
@@ -140,7 +219,7 @@ function roadmapSteps(theme: string, domain: Domain): Step[] {
       { label: '副業選び', action: '時間と得意分野に合う方法を選ぶ', time: '1日', done: '候補が1つに絞れる' },
       { label: '準備', action: '必要な道具と作業時間を確保する', time: '1日', done: '初回作業ができる' },
       { label: '初案件', action: '小さな案件や投稿を1つ出す', time: '3日', done: '実績が1つできる' },
-      { label: '継続改善', action: '単価と作業時間を見直す', time: '週1回', done: '次の改善点が決まる' },
+      { label: '継続改善', action: '単価と作業時間を調整する', time: '週1回', done: '次の改善点が決まる' },
     ]
   }
   if (domain === 'ai') {
@@ -165,21 +244,21 @@ function improvementItems(theme: string, domain: Domain): Improvement[] {
   if (domain === 'investment') {
     return [
       { cause: '銘柄を増やしすぎる', action: '配分と保有期間を先に決める', change: '売買の迷いが減る' },
-      { cause: '値動きだけで判断する', action: 'リスク許容度を見直す', change: '下落時も続けやすい' },
+      { cause: '値動きだけで判断する', action: 'リスク許容度を確認する', change: '下落時も続けやすい' },
       { cause: '手数料を見落とす', action: '低コスト商品を比較する', change: '長期の差が小さくなる' },
     ]
   }
   if (domain === 'life') {
     return [
       { cause: '支出を全部責める', action: '固定費と変動費を分ける', change: '削る場所が見える' },
-      { cause: '記録が続かない', action: '週1回だけ見直す', change: '負担が軽くなる' },
+      { cause: '記録が続かない', action: '週1回だけ確認する', change: '負担が軽くなる' },
       { cause: '目標が曖昧', action: '月の残す金額を決める', change: '判断しやすくなる' },
     ]
   }
   if (domain === 'sns' || /SNS|投稿/.test(theme)) {
     return [
       { cause: '冒頭で悩みが伝わらない', action: '1行目に読者の悩みを書く', change: '読み始めやすくなる' },
-      { cause: '保存理由が弱い', action: '後で見返す用途を入れる', change: '保存されやすくなる' },
+      { cause: '反応する理由が弱い', action: '後で使う場面を入れる', change: '行動につながりやすくなる' },
       { cause: 'CTAが曖昧', action: '次の行動を1つに絞る', change: '反応につながる' },
     ]
   }
@@ -209,7 +288,7 @@ function ngokItems(theme: string, domain: Domain): NgOk[] {
     return [
       { ng: '言いたいことを詰め込む', ok: '1投稿1メッセージに絞る', point: '最後まで読まれやすい' },
       { ng: '冒頭が説明から始まる', ok: '読者の悩みから始める', point: 'スクロールを止める' },
-      { ng: '保存理由がない', ok: '見返す場面を入れる', point: '保存につながる' },
+      { ng: '反応する理由がない', ok: '後で使う場面を入れる', point: '行動につながる' },
     ]
   }
   return [
@@ -220,6 +299,15 @@ function ngokItems(theme: string, domain: Domain): NgOk[] {
 }
 
 function timelineItems(theme: string, domain: Domain): TimelineItem[] {
+  if (/推し活|ファン活動|年間コスト|内訳|コスト|費用/.test(theme)) {
+    return [
+      { period: '年間合計', action: '約30万円', done: '全体像を把握' },
+      { period: 'ライブ・イベント', action: '約12万円', done: '約40%' },
+      { period: 'グッズ', action: '約8万円', done: '約27%' },
+      { period: 'CD・配信', action: '約5万円', done: '約17%' },
+      { period: 'FC・サブスク', action: '約1.5万円', done: '約5%' },
+    ]
+  }
   if (/市場|変遷|歴史/.test(theme)) {
     return [
       { period: '導入期', action: '市場が生まれた背景を確認', done: '始まりがわかる' },
@@ -230,7 +318,7 @@ function timelineItems(theme: string, domain: Domain): TimelineItem[] {
   if (domain === 'sns' || /収益化|運用/.test(theme)) {
     return [
       { period: '1週目', action: 'テーマと投稿型を決める', done: '投稿の軸ができる' },
-      { period: '2週目', action: '反応が出た投稿を見直す', done: '伸ばす型が見える' },
+      { period: '2週目', action: '反応が出た投稿を分析する', done: '伸ばす型が見える' },
       { period: '1ヶ月目', action: '導線とCTAを整える', done: '次の行動につながる' },
     ]
   }
@@ -248,7 +336,8 @@ function timelineItems(theme: string, domain: Domain): TimelineItem[] {
   ]
 }
 
-function mindmapBranches(theme: string, domain: Domain): string[] {
+function mindmapBranches(theme: string, domain: Domain, knowledge?: ThemeKnowledge): string[] {
+  if (knowledge?.candidates.length) return knowledge.candidates.slice(0, 5)
   if (/NISA/.test(theme)) return ['制度の目的', '投資枠', '商品選び', '運用期間', '注意点']
   if (/生成AI|AI/.test(theme)) return ['入力内容', '生成結果', '確認作業', '活用場面', '注意点']
   if (/SNS/.test(theme)) return ['発信テーマ', '投稿設計', 'プロフィール', '導線', '分析改善']
@@ -257,30 +346,178 @@ function mindmapBranches(theme: string, domain: Domain): string[] {
   return ['目的', '主要要素', '流れ', '注意点', '次の行動']
 }
 
+function revenueMode(theme: string): 'failure' | 'success' | 'structure' {
+  if (/罠|落とし穴|やりがち|失敗/.test(theme)) return 'failure'
+  if (/成功|収益化|伸ばす/.test(theme)) return 'success'
+  return 'structure'
+}
+
+function revenueStages(theme: string, domain: Domain): RevenueStage[] {
+  const mode = revenueMode(theme)
+
+  if (mode === 'failure') {
+    if (domain === 'investment') {
+      return [
+        { stageName: '値上がり期待', role: '利益だけを見て始める', example: '話題の銘柄' },
+        { stageName: '集中投資', role: '一つに偏って買う', example: '人気商品だけ' },
+        { stageName: '下落不安', role: '値動きに焦る', example: '毎日確認' },
+        { stageName: '途中売却', role: '損を避けようと売る', example: '短期判断' },
+        { stageName: '資産が育たない', role: '長期運用につながらない', example: '積立停止' },
+      ]
+    }
+    return [
+      { stageName: '楽して稼げると思う', role: '準備を飛ばして始める', example: '高単価だけ見る' },
+      { stageName: '案件探しばかり', role: '作る時間が減る', example: '募集サイト巡回' },
+      { stageName: '発信不足', role: '信頼がたまらない', example: '実績が見えない' },
+      { stageName: '売れない', role: '相談や購入につながらない', example: '反応ゼロ' },
+      { stageName: '挫折', role: '継続前に止まる', example: '1か月で中断' },
+    ]
+  }
+
+  if (mode === 'success') {
+    if (domain === 'sns') {
+      return [
+        { stageName: '投稿作成', role: '興味の入口を作る', example: '悩み起点の投稿' },
+        { stageName: '反応獲得', role: 'コメントや反応を集める', example: '比較投稿' },
+        { stageName: '信頼獲得', role: 'プロフィールで納得される', example: '実績と導線' },
+        { stageName: '商品紹介', role: '必要な人へ案内する', example: 'リンク誘導' },
+        { stageName: '収益化', role: '購入や申込につなげる', example: '成約発生' },
+      ]
+    }
+    return [
+      { stageName: '記事作成', role: '検索される入口を作る', example: '悩み解決記事' },
+      { stageName: '集客', role: '読者を集める', example: domain === 'affiliate' ? 'SEO記事' : 'SNS投稿' },
+      { stageName: '信頼獲得', role: '読む理由を作る', example: '体験談や比較' },
+      { stageName: '商品紹介', role: '解決策として案内する', example: '紹介リンク' },
+      { stageName: '収益化', role: '成果につなげる', example: '申込や購入' },
+    ]
+  }
+
+  return [
+    { stageName: '集客', role: '読者を集める', example: domain === 'affiliate' ? 'ブログ記事' : 'SNS投稿' },
+    { stageName: 'クリック', role: '商品ページへ移動', example: 'プロフィールリンク' },
+    { stageName: '成約', role: '購入が決まる', example: '商品購入' },
+    { stageName: '報酬', role: '紹介報酬が発生', example: '成果承認' },
+    { stageName: '収益', role: '売上として残る', example: '振込' },
+  ]
+}
+
+function revenueSummary(theme: string): string {
+  if (revenueMode(theme) === 'failure') return '失敗の流れを5ステージで整理。報酬や収益に届かない詰まりを見せる'
+  if (revenueMode(theme) === 'success') return '収益化までの成功フローを5ステージで整理'
+  return '1ブロック1行で5ステージを整理'
+}
+
+function breakdownData(theme: string): { totalLabel: string; totalValue: string; items: BreakdownItem[]; summary: string; cta: string } {
+  if (/推し活|ファン活動/.test(theme)) {
+    return {
+      totalLabel: '年間合計',
+      totalValue: '約30万円',
+      items: [
+        { name: 'ライブ・イベント', value: '約12万円', ratio: '40%', note: '最も大きい支出' },
+        { name: 'グッズ', value: '約8万円', ratio: '27%', note: '新作ごとに増えやすい' },
+        { name: 'CD・配信', value: '約5万円', ratio: '17%', note: 'リリース時期に集中' },
+        { name: 'FC・サブスク', value: '約1.5万円', ratio: '5%', note: '固定費になりやすい' },
+        { name: 'その他', value: '約3.5万円', ratio: '11%', note: '交通費や雑費' },
+      ],
+      summary: '大きい支出はライブとグッズ',
+      cta: '一番かかるのはどれ？',
+    }
+  }
+
+  if (/家計|支出|生活費/.test(theme)) {
+    return {
+      totalLabel: '月間支出',
+      totalValue: '約28万円',
+      items: [
+        { name: '住居費', value: '約9万円', ratio: '32%', note: '固定費の中心' },
+        { name: '食費', value: '約6万円', ratio: '21%', note: '変動しやすい' },
+        { name: '通信・光熱費', value: '約4万円', ratio: '14%', note: '見直しやすい固定費' },
+        { name: '保険・サブスク', value: '約3万円', ratio: '11%', note: '重複に注意' },
+        { name: 'その他', value: '約6万円', ratio: '22%', note: '娯楽や雑費' },
+      ],
+      summary: '固定費を見直すと支出全体が軽くなる',
+      cta: '一番見直せそうなのは？',
+    }
+  }
+
+  if (/ブログ|流入元|アクセス/.test(theme)) {
+    return {
+      totalLabel: '月間流入',
+      totalValue: '10,000PV',
+      items: [
+        { name: '検索流入', value: '5,500PV', ratio: '55%', note: '安定しやすい主力' },
+        { name: 'SNS流入', value: '2,000PV', ratio: '20%', note: '投稿次第で伸びる' },
+        { name: '直接流入', value: '1,200PV', ratio: '12%', note: '指名やブックマーク' },
+        { name: '外部リンク', value: '800PV', ratio: '8%', note: '紹介記事から流入' },
+        { name: 'その他', value: '500PV', ratio: '5%', note: '細かい経路' },
+      ],
+      summary: '検索流入を軸にSNSで補強する',
+      cta: '伸ばしたい流入元は？',
+    }
+  }
+
+  if (/収入|売上|収益/.test(theme)) {
+    return {
+      totalLabel: '月間合計',
+      totalValue: '約10万円',
+      items: [
+        { name: '広告収入', value: '約4万円', ratio: '40%', note: 'アクセスに連動' },
+        { name: 'アフィリエイト', value: '約3万円', ratio: '30%', note: '成約で伸びる' },
+        { name: '商品販売', value: '約2万円', ratio: '20%', note: '利益率が高い' },
+        { name: 'その他', value: '約1万円', ratio: '10%', note: '単発収入' },
+      ],
+      summary: '主力収入と補助収入を分けて見る',
+      cta: '伸ばすならどこ？',
+    }
+  }
+
+  return {
+    totalLabel: '合計',
+    totalValue: '100%',
+    items: [
+      { name: '主要項目A', value: '40%', ratio: '40%', note: '最も大きい項目' },
+      { name: '主要項目B', value: '25%', ratio: '25%', note: '次に大きい項目' },
+      { name: '主要項目C', value: '20%', ratio: '20%', note: '増減しやすい項目' },
+      { name: 'その他', value: '15%', ratio: '15%', note: '細かい項目' },
+    ],
+    summary: '大きい項目から見ると全体像がわかる',
+    cta: '一番気になるのは？',
+  }
+}
+
 export function generateSlots(theme: string, type: FigureType): GeneratedSlots {
   const domain = detectDomain(theme)
-  const axes = domainAxes[domain].slice(0, type === 'compare' ? 5 : 4)
-  const items = rankingItems(theme, domain)
+  const knowledge = analyzeThemeKnowledge(theme)
+  const axes = (knowledge.axes?.length ? knowledge.axes : domainAxes[domain]).slice(0, type === 'compare' ? 5 : 4)
+  const items = rankingItems(theme, domain, knowledge)
 
   if (type === 'compare') {
     const [a, b] = extractCompareTargets(theme, domain)
-    const [forA, forB] = compareAudience(theme, domain, a, b)
+    const knowledge = findCompareKnowledge(theme, a, b)
+    const compareAxes = knowledge?.axes.map((axis) => axis.label) ?? axes
+    const [forA, forB] = knowledge ? [knowledge.forA, knowledge.forB] : compareAudience(theme, domain, a, b)
+    const finalDecision = knowledge?.finalDecision ?? '迷ったら目的に合う方から始める'
+    const cta = knowledge?.cta ?? 'あなたはどっち派？'
     return {
       names: [a, b],
-      axes,
+      axes: compareAxes,
       slotText: `compareTargets:
 - A: ${a}
 - B: ${b}
 axes:
-${axes.map((axis) => `- ${axis}`).join('\n')}
+${compareAxes.map((axis) => `- ${axis}`).join('\n')}
 table:
 | 比較軸 | ${a} | ${b} |
-${axes.slice(0, 4).map((axis, index) => {
-  const [left, right] = symbolsFor(index)
+${compareAxes.slice(0, 4).map((axis, index) => {
+  const knownAxis = knowledge?.axes.find((item) => item.label === axis)
+  const [left, right] = knownAxis ? [knownAxis.a, knownAxis.b] : symbolsFor(index)
   return `| ${axis} | ${left} | ${right} |`
 }).join('\n')}
 forA: ${forA}
-forB: ${forB}`,
+forB: ${forB}
+finalDecision: ${finalDecision}
+cta: ${cta}`,
     }
   }
 
@@ -298,18 +535,19 @@ finalCheck: 目的とコストを確認して選ぶ`,
   }
 
   if (type === 'checklist') {
-    const checks = checklistItems(theme, domain)
+    const checks = checklistItems(theme, domain, knowledge)
     return {
-      names: checks,
+      names: checks.map((item) => item.text),
       axes: [],
       slotText: `items:
-${checks.slice(0, 4).map((text, index) => `- category: ${index === 0 ? '最初' : index === checks.length - 1 ? '確認' : '準備'} / text: ${text} / badge: ${index === 0 ? '最重要' : '必須'}`).join('\n')}
-mostImportant: ${checks[0]}`,
+${checks.slice(0, 4).map((item, index) => `- category: ${item.category} / text: ${item.text} / badge: ${index === 0 ? '最重要' : '必須'}`).join('\n')}
+mostImportant: ${checks[0].text}`,
     }
   }
 
   if (type === 'roadmap') {
-    const steps = roadmapSteps(theme, domain)
+    const knowledge = findRoadmapKnowledge(theme)
+    const steps = knowledge?.steps ?? roadmapSteps(theme, domain)
     return {
       names: steps.map((step) => step.label),
       axes: [],
@@ -334,16 +572,16 @@ finalMessage: 先に失敗を避けると成果につながる`,
   }
 
   if (type === 'revenue') {
+    const stages = revenueStages(theme, domain)
     return {
-      names: ['集客', 'クリック', '成約', '報酬', '収益'],
+      names: stages.map((stage) => stage.stageName),
       axes: [],
       slotText: `revenueFlow:
-- stageName: 集客 / 役割: 読者を集める / role: 読者を集める / 具体例: ${domain === 'affiliate' ? 'ブログ記事' : 'SNS投稿'} / example: ${domain === 'affiliate' ? 'ブログ記事' : 'SNS投稿'} / 次の流れ: クリックへ / nextFlow: クリックへ
-- stageName: クリック / 役割: 商品ページへ移動 / role: 商品ページへ移動 / 具体例: プロフィールリンク / example: プロフィールリンク / 次の流れ: 成約へ / nextFlow: 成約へ
-- stageName: 成約 / 役割: 購入が決まる / role: 購入が決まる / 具体例: 商品購入 / example: 商品購入 / 次の流れ: 報酬へ / nextFlow: 報酬へ
-- stageName: 報酬 / 役割: 紹介報酬が発生 / role: 紹介報酬が発生 / 具体例: 成果承認 / example: 成果承認 / 次の流れ: 収益へ / nextFlow: 収益へ
-- stageName: 収益 / 役割: 売上として残る / role: 売上として残る / 具体例: 振込 / example: 振込 / 次の流れ: 完了 / nextFlow: 完了
-summary: 1ブロック1行で5ステージを整理`,
+${stages.map((stage, index) => {
+  const next = stages[index + 1]?.stageName ?? '完了'
+  return `- stageName: ${stage.stageName} / 役割: ${stage.role} / role: ${stage.role} / 具体例: ${stage.example} / example: ${stage.example} / 次の流れ: ${next}へ / nextFlow: ${next}へ`
+}).join('\n')}
+summary: ${revenueSummary(theme)}`,
     }
   }
 
@@ -384,7 +622,21 @@ benefit: 流れを先に見て抜け漏れを防げる`,
     }
   }
 
-  const branches = mindmapBranches(theme, domain)
+  if (type === 'breakdown') {
+    const breakdown = breakdownData(theme)
+    return {
+      names: breakdown.items.map((item) => item.name),
+      axes: [],
+      slotText: `totalLabel: ${breakdown.totalLabel}
+totalValue: ${breakdown.totalValue}
+breakdownItems:
+${breakdown.items.map((item) => `- name: ${item.name} / value: ${item.value} / ratio: ${item.ratio} / note: ${item.note}`).join('\n')}
+summary: ${breakdown.summary}
+cta: ${breakdown.cta}`,
+    }
+  }
+
+  const branches = mindmapBranches(theme, domain, knowledge)
   return {
     names: branches,
     axes: [],

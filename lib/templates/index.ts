@@ -10,12 +10,14 @@ import { revenueTemplate } from './revenue'
 import { snsflowTemplate } from './snsflow'
 import { improvementTemplate } from './improvement'
 import { timelineTemplate } from './timeline'
+import { breakdownTemplate } from './breakdown'
 
 export const FIGURE_TEMPLATES: Record<FigureType, FigureTemplate> = {
   compare: compareTemplate,
   checklist: checklistTemplate,
   ngok: ngokTemplate,
   mindmap: mindmapTemplate,
+  breakdown: breakdownTemplate,
   roadmap: roadmapTemplate,
   ranking: rankingTemplate,
   revenue: revenueTemplate,
