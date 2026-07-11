@@ -1,0 +1,491 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AIプロジェクト現在地ボード</title>
+<style>
+  :root{
+    --ink:#1C1B18; --bg:#F2F2EF; --marker:#FFE34D; --red:#D6453A;
+    --blue:#2B5DA8; --green:#2E8B57; --gray:#8A877E; --line:#E3E2DD;
+  }
+  *{margin:0;padding:0;box-sizing:border-box}
+  body{background:var(--bg);color:var(--ink);font-family:'Hiragino Sans','Noto Sans JP',sans-serif;padding-bottom:70px}
+  .wrap{max-width:660px;margin:0 auto;padding:26px 16px 0}
+  .head{border-bottom:2px solid var(--ink);padding-bottom:12px}
+  .eyebrow{font-size:11px;letter-spacing:.22em;color:var(--gray);font-weight:700}
+  h1{margin-top:6px;font-size:24px;font-weight:900}
+  h1 .mk{background:linear-gradient(transparent 50%,var(--marker) 50%);padding:0 3px}
+  .sub{font-size:12px;color:var(--gray);margin-top:5px}
+  .card{background:#fff;border:1.5px solid var(--line);border-radius:8px;padding:14px;margin-top:14px}
+  .pctrow{display:flex;align-items:center;gap:10px}
+  .pctnum{font-size:30px;font-weight:900}
+  .pctnum span{font-size:14px}
+  .bar{flex:1;height:10px;background:#EFEDE7;border-radius:6px;overflow:hidden}
+  .bar>div{height:100%;background:var(--green);transition:width .3s}
+  .counts{font-size:12px;color:var(--gray);margin-top:6px}
+  .tip{font-size:11.5px;color:var(--gray);margin-top:9px;line-height:1.7;background:#FAFAF5;border:1px dashed var(--line);border-radius:5px;padding:7px 10px}
+  .lbl{font-size:10.5px;font-weight:800;color:var(--gray);letter-spacing:.12em;margin:10px 0 4px}
+  input,textarea,select{width:100%;border:1px solid var(--line);border-radius:4px;padding:8px 10px;font-size:13px;font-family:inherit;background:#fff;line-height:1.6}
+  textarea{resize:vertical}
+  .ideabox{border:2px solid var(--marker)}
+  .ideahead{font-size:12px;font-weight:900}
+  .btnrow{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap;align-items:center}
+  button{padding:9px 12px;font-size:12.5px;font-weight:800;border-radius:4px;cursor:pointer;border:1.5px solid transparent;font-family:inherit}
+  .b-ink{background:var(--ink);color:#fff}
+  .b-line{background:#fff;color:var(--ink);border-color:var(--ink)}
+  .b-gray{background:#fff;color:var(--gray);border-color:var(--line)}
+  .b-red{background:#fff;color:var(--red);border-color:var(--red)}
+  .b-green{background:#fff;color:var(--green);border-color:var(--green)}
+  .b-copy{background:var(--red);color:#fff;flex:1;min-width:150px;padding:12px 0;font-size:14px}
+  .note{font-size:11px;color:var(--gray);margin-top:7px}
+  .ops{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
+  .chart{margin-top:18px}
+  .step{background:#fff;border:1.5px solid var(--line);border-radius:8px;padding:12px 14px;cursor:pointer;box-shadow:0 1px 3px rgba(0,0,0,.05)}
+  .step.open{border-color:var(--ink)}
+  .steprow{display:flex;justify-content:space-between;align-items:center;gap:8px}
+  .stepname{font-weight:900;font-size:15px}
+  .here{margin-left:8px;font-size:10.5px;font-weight:800;background:var(--marker);padding:2px 7px;border-radius:10px}
+  .badge{font-size:11.5px;font-weight:800;padding:3px 8px;border-radius:10px;white-space:nowrap}
+  .desc{font-size:12.5px;color:var(--gray);margin-top:5px;line-height:1.6}
+  .prow{display:flex;align-items:center;gap:8px;margin-top:7px}
+  .pbar{flex:1;height:6px;background:#EFEDE7;border-radius:4px;overflow:hidden}
+  .pbar>div{height:100%}
+  .ppct{font-size:11px;font-weight:800}
+  .nextline{font-size:12px;margin-top:6px}
+  .detail{border:1.5px solid var(--line);border-top:none;border-radius:0 0 8px 8px;padding:4px 14px 14px;font-size:13px}
+  .row2{display:flex;gap:8px}
+  .row2>div:first-child{flex:1}
+  .row2>div:last-child{width:110px}
+  .texts{background:#FFFDF2}
+  .arrow{text-align:center;color:var(--gray);font-size:16px;padding:3px 0}
+  .trashbtn{background:transparent;color:var(--gray);border:none;padding:0;margin-top:16px}
+  .trashbox{background:#fff;border:1.5px solid var(--line);border-radius:8px;padding:12px;margin-top:6px;font-size:12.5px}
+  .trashbox div{padding:3px 0;color:var(--gray)}
+  .foot{font-size:11px;color:var(--gray);margin-top:14px;line-height:1.7}
+  #toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:var(--ink);color:#fff;font-size:13px;font-weight:700;padding:10px 18px;border-radius:20px;display:none}
+  @media(min-width:700px){.wrap{padding-top:34px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="head">
+    <div class="eyebrow">会話は流れる。決定事項はここに残す。</div>
+    <h1>AIプロジェクト<span class="mk">現在地ボード</span></h1>
+    <div class="sub">AIとの会話で決めたこと・完成した文章・次にやることを1画面で整理するツール</div>
+  </div>
+
+  <div class="card">
+    <div class="pctrow">
+      <div class="pctnum"><span id="pct">0</span><span>%</span></div>
+      <div class="bar"><div id="pctbar" style="width:0%"></div></div>
+    </div>
+    <div class="counts" id="counts"></div>
+    <div class="tip">迷ったら、まず現在地を見る。新しい案はすぐ採用せず、今やる・次にやる・保留・捨てるに分ける。</div>
+    <div class="lbl">現在地</div><input id="h-now">
+    <div class="lbl">今日やること</div><input id="h-today">
+    <div class="lbl">次の一手</div><input id="h-next">
+  </div>
+
+  <div class="card ideabox">
+    <div class="ideahead">💡 新しいアイディアが浮かんだら、まずここへ</div>
+    <input id="idea" placeholder="思いついたことを1行で" style="margin-top:8px">
+    <div class="btnrow">
+      <button class="b-ink" onclick="sortIdea('now')">今やる</button>
+      <button class="b-line" onclick="sortIdea('later')">次にやる→</button>
+      <select id="ideaTarget" style="width:auto;padding:8px 6px"></select>
+      <button class="b-gray" onclick="sortIdea('hold')">保留</button>
+      <button class="b-red" onclick="sortIdea('trash')">捨てる</button>
+    </div>
+    <div class="note">進行中の工程に割り込ませない。これが「上書き事故」の防止策。</div>
+  </div>
+
+  <div class="ops">
+    <button class="b-copy" onclick="copyState()">現在地をコピー</button>
+    <button class="b-line" onclick="addStep()">＋工程を追加</button>
+    <button class="b-green" onclick="manualSave()">保存</button>
+    <button class="b-gray" id="resetBtn" onclick="resetAll()">リセット</button>
+  </div>
+
+  <details class="card" style="margin-top:12px">
+    <summary style="cursor:pointer;font-size:12.5px;font-weight:900">🔄 データの書き出し・読み込み（AIへの共有やバックアップ）</summary>
+    <div class="note" style="margin-top:8px">「書き出し」で全データをJSONとしてコピーできます。バックアップや別デバイスへの引き継ぎに使えます。</div>
+    <div class="btnrow"><button class="b-line" onclick="exportJSON()">データを書き出す（コピー）</button></div>
+    <div class="lbl" style="margin-top:14px">読み込み</div>
+    <div class="note">AIに「現在地ボード用にまとめて」と頼んだ文章を貼り付けてください。<br>JSONでも、見出し付きテキストでも読み込めます。</div>
+    <textarea id="importArea" rows="6" placeholder="AIに「現在地ボード用にまとめて」と頼んだ文章を貼り付けてください" style="margin-top:8px"></textarea>
+    <div class="btnrow">
+      <button class="b-ink" id="importBtn" onclick="importData()">読み込む（現在の内容を置き換え）</button>
+      <button class="b-line" onclick="runTextImportTest()">テキスト読み込みテスト</button>
+    </div>
+    <div class="note" id="importMsg" style="display:none;font-weight:700"></div>
+  </details>
+
+  <div class="chart" id="chart"></div>
+
+  <button class="trashbtn" id="trashToggle" onclick="toggleTrash()"></button>
+  <div class="trashbox" id="trashbox" style="display:none"></div>
+
+  <div class="foot">編集は自動保存。新しいチャットを始めるときは「現在地をコピー」を貼れば、AIが今の状態から会話を始められます。</div>
+</div>
+<div id="toast"></div>
+
+<script>
+const KEY = "ai-project-board-v1";
+const ST = {
+  done:  {label:"✅ 完了",   color:"#2E8B57", bg:"#EAF5EF"},
+  doing: {label:"🟡 進行中", color:"#A67C00", bg:"#FFF9E0"},
+  todo:  {label:"⬜ 未着手", color:"#2B5DA8", bg:"#EDF3FB"},
+  hold:  {label:"⏸ 保留",   color:"#8A877E", bg:"#F1F0EC"},
+};
+const S = (id,name,status,progress,desc,decided,ph,next,holdMemo)=>({id,name,status,progress,desc,decided,texts:"",ph,next,holdMemo,aiMemo:""});
+const DEFAULT_HEAD = {now:"企画の軸を固めている段階", today:"企画を一言で説明できる文に整える", next:"ターゲット整理に進む"};
+const DEFAULT_STEPS = [
+  S(1,"企画の軸","doing",60,"このプロジェクトで誰のどんな悩みを解決するかを決める",
+    ["プロジェクトの目的を決める","誰向けかを決める","何を解決するかを決める"],
+    "完成したコンセプト文をここに保存",["一言で説明できる企画文に整える"],["広げすぎた案はここに置く"]),
+  S(2,"ターゲット整理","todo",0,"誰に届けるプロジェクトなのかを整理する",
+    ["理想の読者や購入者を決める"],"ターゲット説明文をここに保存",
+    ["悩み・欲しい未来・避けたいことを整理する"],["ターゲットを広げる案は一旦保留にする"]),
+  S(3,"無料コンテンツ","todo",0,"登録や信頼作りにつながる無料コンテンツを作る",
+    ["無料プレゼントのタイトルを決める","目次を決める"],
+    "表紙文／はじめに／目次／本文／最後の案内文 をここに保存",
+    ["完成している文章と未完成の文章を分ける"],["別案の無料プレゼントはここに置く"]),
+  S(4,"発信導線","todo",0,"SNS投稿・プロフィール・固定ポスト・誘導先を整理する",
+    ["どこで集客するかを決める","どこに誘導するかを決める"],
+    "プロフィール文／固定ポスト／投稿案／あいさつ文 をここに保存",
+    ["最初に出す投稿を決める"],["別SNSの案はここに置く"]),
+  S(5,"販売商品","todo",0,"最初に販売する商品を決める",
+    ["商品名","価格","中身","販売場所"],
+    "商品説明文をここに保存",["最初の商品を1つに絞る"],["2個目以降の商品案はここに置く"]),
+  S(6,"販売ページ","todo",0,"商品を販売するためのページ本文を作る",
+    ["販売場所を決める","価格を決める","購入者に何を渡すか決める"],
+    "タイトル／冒頭文／商品内容／購入メリット／注意事項／購入後の案内文 をここに保存",
+    ["販売ページの本文を作る"],["価格変更案や特典案はここに置く"]),
+  S(7,"公開・販売","todo",0,"作ったものを公開して販売する",
+    ["公開日","販売場所","告知方法"],
+    "告知ポスト／配信文／販売案内文 をここに保存",
+    ["公開前チェックをする"],["キャンペーン案はここに置く"]),
+  S(8,"改善","todo",0,"反応を見て改善する",
+    ["見る数字","改善する順番"],
+    "改善メモ／反応が良かった投稿／修正版 をここに保存",
+    ["反応を記録して次の改善点を決める"],["今すぐ直さない改善案はここに置く"]),
+  S(9,"保留アイディア","hold",0,"今やらないアイディアを置く場所",
+    ["今やることではない案を分ける"],"保留中の案の本文をここに保存",
+    ["今の導線が完成してから見直す"],["思いついた案はここに入れる"]),
+];
+
+let state = {head:{...DEFAULT_HEAD}, steps:JSON.parse(JSON.stringify(DEFAULT_STEPS)), trash:[]};
+let sel = null, showTrash = false;
+
+function load(){
+  try{
+    const r = localStorage.getItem(KEY);
+    if(r){ const d = JSON.parse(r);
+      if(d.head) state.head = d.head;
+      if(d.steps) state.steps = d.steps;
+      if(d.trash) state.trash = d.trash; }
+  }catch(e){ /* 保存が使えない環境では、このセッション内のみ保持されます */ }
+}
+function save(){ try{ localStorage.setItem(KEY, JSON.stringify(state)); }catch(e){} }
+
+const esc = s => String(s??"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+const toL = a => (a||[]).join("\n");
+const fromL = s => s.split("\n").map(x=>x.trim()).filter(Boolean);
+const step = id => state.steps.find(s=>s.id===Number(id));
+
+function flash(m){ const t=document.getElementById("toast"); t.textContent=m; t.style.display="block"; clearTimeout(t._tm); t._tm=setTimeout(()=>t.style.display="none",1800); }
+
+function renderSummary(){
+  const c={done:0,doing:0,todo:0,hold:0};
+  state.steps.forEach(s=>c[s.status]++);
+  const pct = state.steps.length? Math.round(c.done/state.steps.length*100):0;
+  document.getElementById("pct").textContent=pct;
+  document.getElementById("pctbar").style.width=pct+"%";
+  document.getElementById("counts").textContent="✅"+c.done+"　🟡"+c.doing+"　⬜"+c.todo+"　⏸"+c.hold+"（進捗率＝完了工程の割合）";
+}
+function renderHead(){
+  document.getElementById("h-now").value=state.head.now;
+  document.getElementById("h-today").value=state.head.today;
+  document.getElementById("h-next").value=state.head.next;
+}
+function renderTargetSelect(){
+  const el=document.getElementById("ideaTarget");
+  el.innerHTML = state.steps.map(s=>'<option value="'+s.id+'">'+esc(s.name)+'</option>').join("");
+}
+function renderTrash(){
+  document.getElementById("trashToggle").textContent="🗑 捨てたアイディアログ（"+state.trash.length+"）"+(showTrash?"▲":"▼");
+  const box=document.getElementById("trashbox");
+  box.style.display=showTrash?"block":"none";
+  box.innerHTML = state.trash.length===0 ? '<span style="color:#8A877E">まだ何も捨てていません</span>'
+    : state.trash.map(t=>"<div>・"+esc(t)+"</div>").join("")
+      + '<button class="b-red" style="margin-top:8px;font-size:11px" onclick="clearTrash()">ログを空にする</button>';
+}
+function detailHTML(s){
+  return '<div class="detail" style="background:'+ST[s.status].bg+'">'
+    +'<div class="lbl">工程名</div><input value="'+esc(s.name)+'" oninput="fUpd('+s.id+',\'name\',this.value)">'
+    +'<div class="row2"><div><div class="lbl">ステータス</div>'
+    +'<select onchange="fStatus('+s.id+',this.value)">'
+    +["done","doing","todo","hold"].map(k=>'<option value="'+k+'"'+(s.status===k?" selected":"")+'>'+ST[k].label+'</option>').join("")
+    +'</select></div><div><div class="lbl">進捗率</div>'
+    +'<input type="number" min="0" max="100" value="'+s.progress+'" oninput="fProg('+s.id+',this.value)"></div></div>'
+    +'<div class="lbl">短い説明</div><input value="'+esc(s.desc)+'" oninput="fUpd('+s.id+',\'desc\',this.value)">'
+    +'<div class="lbl">決まったこと（変更しない約束・1行1項目）</div><textarea rows="3" oninput="fLines('+s.id+',\'decided\',this.value)">'+esc(toL(s.decided))+'</textarea>'
+    +'<div class="lbl">📄 完成した文章・決定版コピー</div><textarea rows="8" class="texts" placeholder="'+esc(s.ph)+'" oninput="fUpd('+s.id+',\'texts\',this.value)">'+esc(s.texts)+'</textarea>'
+    +'<div class="lbl">次にやること（1行1項目）</div><textarea rows="3" oninput="fLines('+s.id+',\'next\',this.value)">'+esc(toL(s.next))+'</textarea>'
+    +'<div class="lbl">保留メモ（1行1項目）</div><textarea rows="2" oninput="fLines('+s.id+',\'holdMemo\',this.value)">'+esc(toL(s.holdMemo))+'</textarea>'
+    +'<div class="lbl">次回AIに貼るメモ</div><textarea rows="2" oninput="fUpd('+s.id+',\'aiMemo\',this.value)">'+esc(s.aiMemo)+'</textarea>'
+    +'<button class="b-red" id="del-'+s.id+'" style="margin-top:10px;font-size:12px" onclick="delStep('+s.id+')">この工程を削除</button>'
+    +'</div>';
+}
+function renderChart(){
+  const el=document.getElementById("chart");
+  el.innerHTML = state.steps.map((s,i)=>{
+    const st=ST[s.status], open=sel===s.id;
+    return '<div>'
+      +'<div class="step'+(open?" open":"")+'" style="border-left:5px solid '+st.color+'" onclick="toggleStep('+s.id+',event)">'
+      +'<div class="steprow"><div class="stepname">'+esc(s.name)
+      +(s.status==="doing"?'<span class="here">今ここ</span>':"")+'</div>'
+      +'<span class="badge" style="color:'+st.color+';background:'+st.bg+'">'+st.label+'</span></div>'
+      +(s.desc?'<div class="desc">'+esc(s.desc)+'</div>':"")
+      +'<div class="prow"><div class="pbar"><div style="width:'+s.progress+'%;background:'+st.color+'"></div></div>'
+      +'<span class="ppct" style="color:'+st.color+'">'+s.progress+'%</span></div>'
+      +(!open && s.next.length? '<div class="nextline">→ 次: '+esc(s.next[0])+'</div>':"")
+      +'</div>'
+      +(open? detailHTML(s):"")
+      +(i<state.steps.length-1?'<div class="arrow">↓</div>':"")
+      +'</div>';
+  }).join("");
+}
+function renderAll(){ renderSummary(); renderTargetSelect(); renderChart(); renderTrash(); }
+
+// ---- 操作 ----
+function toggleStep(id,ev){
+  if(ev.target.closest(".detail")) return; // 編集中のクリックでは閉じない
+  sel = sel===id? null:id;
+  renderChart();
+}
+function fUpd(id,key,val){ step(id)[key]=val; save(); if(key==="name"){renderTargetSelect();} }
+function fLines(id,key,val){ step(id)[key]=fromL(val); save(); }
+function fProg(id,val){ step(id).progress=Math.max(0,Math.min(100,Number(val)||0)); save(); }
+function fStatus(id,val){ step(id).status=val; save(); renderSummary(); renderChart(); }
+function addStep(){
+  const id=Math.max(0,...state.steps.map(s=>s.id))+1;
+  state.steps.push(S(id,"新しい工程","todo",0,"",[],"完成した文章をここに保存",[],[]));
+  sel=id; save(); renderAll();
+}
+function delStep(id){
+  const btn=document.getElementById("del-"+id);
+  if(!armCheck("del"+id,btn,"⚠ もう一度押すと削除します","この工程を削除")){ flash("もう一度押すと削除します"); return; }
+  state.steps=state.steps.filter(s=>s.id!==id); sel=null; save(); renderAll(); flash("削除しました");
+}
+function sortIdea(mode){
+  const el=document.getElementById("idea"); const t=el.value.trim();
+  if(!t){flash("アイディアを入力してください");return;}
+  if(mode==="now"){
+    const d=state.steps.find(s=>s.status==="doing");
+    if(d) d.next=[t,...d.next]; else state.head.today+="／"+t;
+    flash("進行中の工程に追加しました");
+  }else if(mode==="later"){
+    const s=step(document.getElementById("ideaTarget").value);
+    if(s){s.next=[...s.next,t]; flash("「"+s.name+"」に追加しました");}
+  }else if(mode==="hold"){
+    const h=state.steps.find(s=>s.status==="hold")||state.steps[state.steps.length-1];
+    h.holdMemo=[...h.holdMemo,t]; flash("保留に置きました");
+  }else{
+    state.trash.push(t); flash("捨てたログに入れました");
+  }
+  el.value=""; save(); renderAll();
+}
+function toggleTrash(){ showTrash=!showTrash; renderTrash(); }
+function clearTrash(){ state.trash=[]; save(); renderTrash(); }
+function manualSave(){ save(); flash("保存しました"); }
+function resetAll(){
+  const btn=document.getElementById("resetBtn");
+  if(!armCheck("reset",btn,"⚠ もう一度押すと初期化","リセット")){ flash("もう一度押すと初期状態に戻ります"); return; }
+  try{localStorage.removeItem(KEY);}catch(e){}
+  state={head:{...DEFAULT_HEAD}, steps:JSON.parse(JSON.stringify(DEFAULT_STEPS)), trash:[]};
+  sel=null; renderHead(); renderAll(); flash("初期状態に戻しました");
+}
+function copyState(){
+  const c={done:0,doing:0,todo:0,hold:0};
+  state.steps.forEach(s=>c[s.status]++);
+  const pct=state.steps.length?Math.round(c.done/state.steps.length*100):0;
+  const g=st=>state.steps.filter(s=>s.status===st).map(s=>ST[st].label.slice(0,2)+" "+s.name+"（"+s.progress+"%）").join("\n")||"（なし）";
+  let t="【AIプロジェクト現在地】\n\n現在地：\n"+state.head.now+"\n\n今日やること：\n"+state.head.today
+    +"\n\n次の一手：\n"+state.head.next+"\n\n全体進捗：\n"+pct+"%\n\n完了：\n"+g("done")
+    +"\n\n進行中：\n"+g("doing")+"\n\n未着手：\n"+g("todo")+"\n\n保留：\n"+g("hold")+"\n\n決定事項：\n";
+  state.steps.forEach(s=>s.decided.forEach(d=>{t+="・["+s.name+"] "+d+"\n";}));
+  const wt=state.steps.filter(s=>s.texts.trim());
+  if(wt.length){ t+="\n完成した文章・決定版コピー：\n"; wt.forEach(s=>{t+="【"+s.name+"】\n"+s.texts.trim()+"\n\n";}); }
+  t+="次にやること：\n";
+  state.steps.filter(s=>s.status!=="done").forEach(s=>s.next.forEach(n=>{t+="・["+s.name+"] "+n+"\n";}));
+  const holds=state.steps.flatMap(s=>s.holdMemo);
+  t+="\n保留アイディア：\n"+(holds.length?holds.map(h=>"・"+h).join("\n"):"（なし）");
+  const memos=state.steps.filter(s=>s.aiMemo.trim());
+  if(memos.length){t+="\n\n次回AIに伝えるメモ：\n";memos.forEach(s=>{t+="・["+s.name+"] "+s.aiMemo.trim()+"\n";});}
+  t+="\n\nAIへの引き継ぎ：\n次回はこの現在地から続けてください。\n新しい案が出た場合は、今やる・次にやる・保留・捨てるに分けてください。\n決定事項は、私の指示なく変更しないでください。";
+  const fb=()=>{const ta=document.createElement("textarea");ta.value=t;document.body.appendChild(ta);ta.select();document.execCommand("copy");document.body.removeChild(ta);};
+  if(navigator.clipboard&&navigator.clipboard.writeText){
+    navigator.clipboard.writeText(t).then(()=>flash("現在地をコピーしました")).catch(()=>{fb();flash("コピーしました");});
+  }else{fb();flash("コピーしました");}
+}
+
+// ---- データの書き出し・読み込み ----
+function exportJSON(){
+  const t=JSON.stringify(state,null,2);
+  const fb=()=>{const ta=document.createElement("textarea");ta.value=t;document.body.appendChild(ta);ta.select();document.execCommand("copy");document.body.removeChild(ta);};
+  if(navigator.clipboard&&navigator.clipboard.writeText){
+    navigator.clipboard.writeText(t).then(()=>flash("データをコピーしました（AIへの共有やバックアップ用）")).catch(()=>{fb();flash("コピーしました");});
+  }else{fb();flash("コピーしました");}
+}
+function normStep(s,i){
+  return {id:i+1, name:String(s.name||"工程"), status:ST[s.status]?s.status:"todo",
+    progress:Math.max(0,Math.min(100,Number(s.progress)||0)), desc:String(s.desc||""),
+    decided:Array.isArray(s.decided)?s.decided.map(String):[], texts:String(s.texts||""),
+    ph:String(s.ph||"完成した文章をここに保存"), next:Array.isArray(s.next)?s.next.map(String):[],
+    holdMemo:Array.isArray(s.holdMemo)?s.holdMemo.map(String):[], aiMemo:String(s.aiMemo||"")};
+}
+
+// ---- ダイアログに頼らない確認方式（2度押し） ----
+let armed={}, armedTimer=null;
+function armCheck(key,btn,warnText,origText){
+  if(armed[key]){ armed={}; clearTimeout(armedTimer); if(btn)btn.textContent=origText; return true; }
+  armed={}; armed[key]=true;
+  if(btn)btn.textContent=warnText;
+  clearTimeout(armedTimer);
+  armedTimer=setTimeout(()=>{armed={}; if(btn)btn.textContent=origText;},8000);
+  return false;
+}
+function showImportMsg(ok,text){
+  const m=document.getElementById("importMsg");
+  m.style.display="block"; m.style.whiteSpace="pre-line"; m.style.color=ok?"#2E8B57":"#D6453A"; m.textContent=text;
+}
+
+// JSONとして読み込みを試す。失敗したらnullを返す
+function tryParseJSON(raw){
+  const a=raw.indexOf("{"), b=raw.lastIndexOf("}");
+  if(a===-1||b===-1||b<=a) return null;
+  let d;
+  try{ d=JSON.parse(raw.slice(a,b+1)); }
+  catch(e){ return null; }
+  if(!d || typeof d!=="object" || !Array.isArray(d.steps) || d.steps.length===0) return null;
+  return {
+    head:{now:String(d.head&&d.head.now||""), today:String(d.head&&d.head.today||""), next:String(d.head&&d.head.next||"")},
+    steps:d.steps.map(normStep),
+    trash:Array.isArray(d.trash)?d.trash.map(String):[]
+  };
+}
+
+// 見出し付きテキストとして読み込みを試す。失敗したらnullを返す
+const STEP_LABEL_KEY = {
+  "工程名":"name","状態":"status","進捗率":"progress","進捗":"progress","説明":"desc",
+  "決まったこと":"decided","完成した文章":"texts","次にやること":"next","保留メモ":"holdMemo","AIメモ":"aiMemo"
+};
+const STEP_LABELS = Object.keys(STEP_LABEL_KEY).sort((a,b)=>b.length-a.length);
+const STATUS_MAP = {"完了":"done","進行中":"doing","未着手":"todo","保留":"hold"};
+
+function parseStepBlock(lines){
+  const labelRegex = new RegExp("^("+STEP_LABELS.join("|")+")[：:]\\s*(.*)$");
+  const marks=[];
+  lines.forEach((line,idx)=>{
+    const m=line.match(labelRegex);
+    if(m) marks.push({idx, key:STEP_LABEL_KEY[m[1]], inline:m[2]});
+  });
+  if(marks.length===0) return null;
+
+  const raw={name:"",status:"",progress:"",desc:"",decided:"",texts:"",next:"",holdMemo:"",aiMemo:""};
+  marks.forEach((mk,i)=>{
+    const endIdx = i+1<marks.length ? marks[i+1].idx : lines.length;
+    const body = lines.slice(mk.idx+1, endIdx).join("\n");
+    let value = body ? (mk.inline ? mk.inline+"\n"+body : body) : mk.inline;
+    value = value.replace(/^\n+|\n+$/g,"");
+    raw[mk.key] = raw[mk.key] ? raw[mk.key]+"\n"+value : value;
+  });
+
+  const toArr = s => s.split("\n").map(x=>x.replace(/^[・\-\*]\s*/,"").trim()).filter(Boolean);
+  const progressNum = parseInt(String(raw.progress).replace(/[^\d]/g,""),10);
+
+  return {
+    name: raw.name.trim() || "工程",
+    status: STATUS_MAP[raw.status.trim()] || "todo",
+    progress: isNaN(progressNum) ? 0 : Math.max(0, Math.min(100, progressNum)),
+    desc: raw.desc.trim(),
+    decided: toArr(raw.decided),
+    texts: raw.texts.trim(),
+    ph: "完成した文章をここに保存",
+    next: toArr(raw.next),
+    holdMemo: toArr(raw.holdMemo),
+    aiMemo: raw.aiMemo.trim()
+  };
+}
+
+function tryParseHeadingText(raw){
+  const text = raw.replace(/\r\n?/g,"\n");
+  const topPattern = /^【(現在地|今日やること|次の一手|工程)】\s*$/;
+  const lines = text.split("\n");
+  const sections=[]; let current=null;
+  lines.forEach(line=>{
+    const m=line.match(topPattern);
+    if(m){ current={type:m[1], lines:[]}; sections.push(current); }
+    else if(current){ current.lines.push(line); }
+  });
+  if(sections.length===0) return null;
+
+  const head={now:"",today:"",next:""};
+  const fieldMap={"現在地":"now","今日やること":"today","次の一手":"next"};
+  const parsedSteps=[];
+  sections.forEach(sec=>{
+    if(sec.type==="工程"){
+      const s=parseStepBlock(sec.lines);
+      if(s) parsedSteps.push(s);
+    }else{
+      head[fieldMap[sec.type]] = sec.lines.join("\n").trim();
+    }
+  });
+
+  return {
+    head,
+    steps: parsedSteps.map(normStep),
+    trash: []
+  };
+}
+
+function importData(){
+  const el=document.getElementById("importArea");
+  const raw=el.value;
+  if(!raw.trim()){ showImportMsg(false,"貼り付け欄が空です。AIに「現在地ボード用にまとめて」と頼んだ文章を貼ってから押してください。"); return; }
+
+  const result = tryParseJSON(raw) || tryParseHeadingText(raw);
+  if(!result){
+    showImportMsg(false,"読み込みに失敗しました。\nJSON形式、または【現在地】【工程】などの見出し付きテキストで貼り付けてください。");
+    return;
+  }
+
+  state = { head: result.head, steps: result.steps, trash: result.trash };
+  sel = null;
+  save();
+  renderHead();
+  renderAll();
+  el.value="";
+  document.getElementById("importMsg").style.display="none";
+  window.scrollTo({top:0, behavior:"smooth"});
+  alert("現在地データを反映しました");
+}
+
+const TEXT_IMPORT_TEST = "【現在地】\n読み込みテスト成功\n\n【今日やること】\n見出し付きテキストで読み込めるか確認する\n\n【次の一手】\n本番データを読み込む\n\n【工程】\n工程名：読み込みテスト\n状態：進行中\n進捗：50\n説明：見出し付きテキスト読み込みのテスト工程\n決まったこと：\n・JSONなしでも読み込めるようにする\n完成した文章：\nテスト用データ\n次にやること：\n・本番データを読み込む\n保留メモ：\n・なし\nAIメモ：\nテキスト読み込みテスト完了";
+
+function runTextImportTest(){
+  document.getElementById("importArea").value = TEXT_IMPORT_TEST;
+  importData();
+}
+
+// ---- ヘッダー入力 ----
+["now","today","next"].forEach(k=>{
+  document.getElementById("h-"+k).addEventListener("input",e=>{state.head[k]=e.target.value;save();});
+});
+
+load(); renderHead(); renderAll();
+</script>
+</body>
+</html>
