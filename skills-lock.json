@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "skills": {
+    "jab-hook": {
+      "source": "coreyhaines31/makerskills",
+      "sourceType": "github",
+      "skillPath": "skills/jab-hook/SKILL.md",
+      "computedHash": "484c19b8eb68c28ae45741cb1a82d254b25741659d1b68710048852214cb8f27"
+    },
+    "social-fetch": {
+      "source": "coreyhaines31/makerskills",
+      "sourceType": "github",
+      "skillPath": "skills/social-fetch/SKILL.md",
+      "computedHash": "cc4d3bb2fe2bc7af106bda77c47436f8bd48c63cab8c0b7b5b7f04aa8c500b39"
+    },
+    "watch-video": {
+      "source": "coreyhaines31/makerskills",
+      "sourceType": "github",
+      "skillPath": "skills/watch-video/SKILL.md",
+      "computedHash": "dddecd6a959032e7011460d58f766747251a44f39027f913665d00fde492ed22"
+    }
+  }
+}
